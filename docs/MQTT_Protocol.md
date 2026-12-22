@@ -31,8 +31,8 @@
 | Mở khóa | `{"cmd":"unlock"}` | Mở chốt servo, bật đèn xanh, tự khóa sau 8s nếu không mở cửa |
 | Khóa ngay | `{"cmd":"lock"}` | Đóng chốt servo ngay lập tức |
 | Thêm vân tay | `{"cmd":"enroll","id":1,"name":"Tai"}` | Bắt đầu state-machine đăng ký vân tay ID `1..127` |
-| Xóa vân tay | `{"cmd":"delete","id":1}` | Xóa mẫu vân tay trên R558S và tên trong NVS |
-| Xóa tất cả | `{"cmd":"empty"}` | Xóa sạch bộ nhớ vân tay trên R558S và NVS |
+| Xóa vân tay | `{"cmd":"delete","id":1}` | Xóa mẫu vân tay trên AS608 và tên trong NVS |
+| Xóa tất cả | `{"cmd":"empty"}` | Xóa sạch bộ nhớ vân tay trên AS608 và NVS |
 | Đổi mã PIN | `{"cmd":"set_pin","pin":"654321"}` | Đổi mật khẩu PIN (4–8 chữ số), lưu vào NVS |
 | Tắt báo động | `{"cmd":"silence"}` | Tắt còi buzzer và nháy LED cảnh báo |
 | Đồng bộ | `{"cmd":"sync"}` | Yêu cầu ESP32 gửi lại `status` và `users` |

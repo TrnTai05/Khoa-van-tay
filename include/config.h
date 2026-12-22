@@ -14,15 +14,15 @@ constexpr uint8_t OLED_I2C_ADDR      = 0x3C;
 constexpr uint8_t OLED_WIDTH         = 128;
 constexpr uint8_t OLED_HEIGHT        = 64;
 
-// Cam bien van tay dien dung R558S (UART2, BAT BUOC 3.3V!)
-constexpr uint8_t  PIN_FP_RX                 = 16;    // Noi voi day TXD cua R558S
-constexpr uint8_t  PIN_FP_TX                 = 17;    // Noi voi day RXD cua R558S
-constexpr uint8_t  PIN_FP_TOUCH              = 5;     // Noi voi day TOUCH_OUT cua R558S
-constexpr bool     FP_USE_TOUCH_PIN          = true;  // Doi thanh false neu chi dau 4 day
-constexpr uint8_t  FP_TOUCH_ACTIVE_LEVEL     = HIGH;  // Muc tin hieu khi co ngon tay cham
+// Cam bien van tay quang hoc AS608 (UART2, 3.3V TTL, 57600 bps)
+constexpr uint8_t  PIN_FP_RX                 = 16;     // Noi voi chan TX cua AS608
+constexpr uint8_t  PIN_FP_TX                 = 17;     // Noi voi chan RX cua AS608
+constexpr uint8_t  PIN_FP_TOUCH              = 5;      // Tuy chon: noi voi chan WAK/TCH neu co
+constexpr bool     FP_USE_TOUCH_PIN          = false;  // Mac dinh tat (AS608 thuong dau 4 day UART)
+constexpr uint8_t  FP_TOUCH_ACTIVE_LEVEL     = HIGH;   // Muc tin hieu khi co ngon tay cham
 constexpr uint32_t FP_BAUD_RATE              = 57600;
 constexpr uint16_t MAX_FINGER_ID             = 127;
-constexpr uint32_t FP_POST_SCAN_COOLDOWN_MS  = 1200;  // Chong lap sau khi MATCH / NOT_FOUND
+constexpr uint32_t FP_POST_SCAN_COOLDOWN_MS  = 1200;   // Chong lap sau khi MATCH / NOT_FOUND
 
 // Ban phim ma tran 4x3 (Tranh GPIO 12 strapping pin)
 constexpr byte KEYPAD_ROWS           = 4;
@@ -64,7 +64,7 @@ constexpr uint32_t ENROLL_TIMEOUT_MS          = 30000;  // Timeout moi buoc enro
 constexpr uint32_t STATUS_PUBLISH_INTERVAL_MS = 15000;  // Gui trang thai dinh ky 15s
 constexpr uint32_t WIFI_RETRY_INTERVAL_MS     = 10000;
 constexpr uint32_t MQTT_RETRY_INTERVAL_MS     = 5000;
-constexpr uint32_t FP_SCAN_INTERVAL_MS        = 120;
+constexpr uint32_t FP_SCAN_INTERVAL_MS        = 150;    // Chu ky quet phu hop LED quang hoc AS608
 constexpr uint8_t  PIN_MIN_LENGTH             = 4;
 constexpr uint8_t  PIN_MAX_LENGTH             = 8;
 

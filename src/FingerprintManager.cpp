@@ -8,7 +8,7 @@ bool FingerprintManager::begin() {
 
     if (FP_USE_TOUCH_PIN) {
         pinMode(PIN_FP_TOUCH, INPUT_PULLDOWN);
-        Serial.printf("[R558S] Bat che do TOUCH_OUT tren GPIO %u\n", PIN_FP_TOUCH);
+        Serial.printf("[AS608] Bat che do WAK/TCH tren GPIO %u\n", PIN_FP_TOUCH);
     }
 
     _finger.begin(FP_BAUD_RATE);
@@ -20,13 +20,12 @@ bool FingerprintManager::begin() {
         _ready = true;
         _finger.getParameters();
         refreshCountCache();
-        Serial.printf("[R558S] Da ket noi cam bien van tay! Dung luong: %u, Da luu: %u\n",
+        Serial.printf("[AS608] Da ket noi cam bien van tay quang hoc! Dung luong: %u, Da luu: %u\n",
                       _finger.capacity, _cachedCount);
-        setRingColor(FINGERPRINT_LED_BREATHING, 120, FINGERPRINT_LED_BLUE);
     } else {
         _ready = false;
         refreshCountCache();
-        Serial.println("[R558S] Khong tim thay cam bien van tay (che do du phong PIN/MQTT van hoat dong)");
+        Serial.println("[AS608] Khong tim thay cam bien van tay (che do du phong PIN/MQTT van hoat dong)");
     }
     return _ready;
 }
@@ -34,11 +33,6 @@ bool FingerprintManager::begin() {
 bool FingerprintManager::isFingerTouched() const {
     if (!FP_USE_TOUCH_PIN) return true;
     return digitalRead(PIN_FP_TOUCH) == FP_TOUCH_ACTIVE_LEVEL;
-}
-
-void FingerprintManager::setRingColor(uint8_t control, uint8_t speed, uint8_t color, uint8_t count) {
-    if (!_ready) return;
-    _finger.LEDcontrol(control, speed, color, count);
 }
 
 String FingerprintManager::makeKey(uint16_t id) {
@@ -185,7 +179,7 @@ bool FingerprintManager::startEnroll(uint16_t id, const String& name) {
     if (!_ready) {
         _enrollId = id;
         _enrollName = name;
-        emitEnroll("ERROR", "Cam bien R558S chua san sang");
+        emitEnroll("ERROR", "Cam bien AS608 chua san sang");
         return false;
     }
     if (id < 1 || id > MAX_FINGER_ID) {
@@ -208,7 +202,6 @@ bool FingerprintManager::startEnroll(uint16_t id, const String& name) {
     _enrollState = EnrollState::WAIT_FINGER_1;
     _enrollStepStartMs = millis();
 
-    setRingColor(FINGERPRINT_LED_BREATHING, 80, FINGERPRINT_LED_PURPLE);
     emitEnroll("PLACE_1", "Dat ngon tay lan 1 len cam bien");
     return true;
 }
@@ -216,7 +209,6 @@ bool FingerprintManager::startEnroll(uint16_t id, const String& name) {
 void FingerprintManager::cancelEnroll(const char* reason) {
     if (_enrollState == EnrollState::IDLE) return;
     _enrollState = EnrollState::IDLE;
-    setRingColor(FINGERPRINT_LED_BREATHING, 120, FINGERPRINT_LED_BLUE);
     emitEnroll("ERROR", reason);
 }
 
@@ -226,7 +218,6 @@ void FingerprintManager::updateEnroll() {
     uint32_t now = millis();
     if ((now - _enrollStepStartMs) >= ENROLL_TIMEOUT_MS) {
         _enrollState = EnrollState::IDLE;
-        setRingColor(FINGERPRINT_LED_FLASHING, 40, FINGERPRINT_LED_RED, 3);
         emitEnroll("TIMEOUT", "Het thoi gian cho, hay thu lai");
         return;
     }
@@ -247,7 +238,6 @@ void FingerprintManager::updateEnroll() {
             }
             _enrollState = EnrollState::WAIT_REMOVE;
             _enrollStepStartMs = now;
-            setRingColor(FINGERPRINT_LED_ON, 0, FINGERPRINT_LED_BLUE);
             emitEnroll("REMOVE", "Da nhan lan 1. Hay nhac ngon tay ra");
             break;
         }
@@ -257,7 +247,6 @@ void FingerprintManager::updateEnroll() {
             if (p == FINGERPRINT_NOFINGER) {
                 _enrollState = EnrollState::WAIT_FINGER_2;
                 _enrollStepStartMs = now;
-                setRingColor(FINGERPRINT_LED_BREATHING, 80, FINGERPRINT_LED_PURPLE);
                 emitEnroll("PLACE_2", "Dat lai cung ngon tay lan 2");
             }
             break;
@@ -276,7 +265,6 @@ void FingerprintManager::updateEnroll() {
             p = _finger.createModel();
             if (p != FINGERPRINT_OK) {
                 _enrollState = EnrollState::IDLE;
-                setRingColor(FINGERPRINT_LED_FLASHING, 40, FINGERPRINT_LED_RED, 3);
                 emitEnroll("ERROR", "Hai lan quet khong khop nhau");
                 return;
             }
@@ -284,8 +272,7 @@ void FingerprintManager::updateEnroll() {
             p = _finger.storeModel(_enrollId);
             if (p != FINGERPRINT_OK) {
                 _enrollState = EnrollState::IDLE;
-                setRingColor(FINGERPRINT_LED_FLASHING, 40, FINGERPRINT_LED_RED, 3);
-                emitEnroll("ERROR", "Khong luu duoc mau van tay vao R558S");
+                emitEnroll("ERROR", "Khong luu duoc mau van tay vao AS608");
                 return;
             }
 
@@ -294,7 +281,6 @@ void FingerprintManager::updateEnroll() {
             _enrollState = EnrollState::IDLE;
             _waitFingerRelease = true;
             _lastResultMs = now;
-            setRingColor(FINGERPRINT_LED_FLASHING, 50, FINGERPRINT_LED_BLUE, 2);
             emitEnroll("SUCCESS", "Them van tay thanh cong!");
             break;
         }

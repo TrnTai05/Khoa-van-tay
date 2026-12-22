@@ -4,7 +4,7 @@
     "type": "tab",
     "label": "Khóa Vân Tay IoT",
     "disabled": false,
-    "info": "Dashboard giám sát và điều khiển hệ thống khóa cửa thông minh vân tay ESP32 + R558S qua MQTT, kèm cảnh báo Telegram Bot và lưu lịch sử CSV/JSON bền vững."
+    "info": "Dashboard giám sát và điều khiển hệ thống khóa cửa thông minh vân tay ESP32 + AS608 qua MQTT, kèm cảnh báo Telegram Bot và lưu lịch sử CSV/JSON bền vững."
   },
   {
     "id": "broker_emqx",
@@ -552,7 +552,7 @@
     "type": "function",
     "z": "tab_khoa_van_tay",
     "name": "Phân tích trạng thái",
-    "func": "const d = msg.payload || {};\nconst online = Boolean(d.online);\n\nconst msgOnline = {\n    payload: online ? '<span style=\"color:#22c55e;font-weight:bold;\">● TRỰC TUYẾN</span>' : '<span style=\"color:#ef4444;font-weight:bold;\">● MẤT KẾT NỐI</span>'\n};\nconst msgLock = {\n    payload: !online ? '--' : (d.locked ? '<span style=\"color:#ef4444;font-weight:bold;\">ĐÃ KHÓA</span>' : '<span style=\"color:#22c55e;font-weight:bold;\">ĐÃ MỞ</span>')\n};\nconst msgDoor = {\n    payload: !online ? '--' : (d.door_open ? '<span style=\"color:#f59e0b;font-weight:bold;\">CỬA ĐANG MỞ</span>' : '<span style=\"color:#38bdf8;font-weight:bold;\">CỬA ĐANG ĐÓNG</span>')\n};\nconst msgAlarm = {\n    payload: !online ? '--' : (d.alarm ? '<span style=\"color:#ef4444;font-weight:bold;\">⚠ ĐANG BÁO ĐỘNG</span>' : (d.lockout ? '<span style=\"color:#f59e0b;font-weight:bold;\">TẠM KHÓA 30s</span>' : '<span style=\"color:#22c55e;\">An toàn</span>'))\n};\nconst msgRssi = {\n    payload: online && d.wifi_rssi !== undefined ? `${d.wifi_rssi} dBm` : '--'\n};\nconst msgCount = {\n    payload: online && d.finger_count !== undefined ? `${d.finger_count} mẫu (${d.fp_ready ? 'R558S OK' : 'Chưa gắn FP'})` : '--'\n};\n\nreturn [msgOnline, msgLock, msgDoor, msgAlarm, msgRssi, msgCount];",
+    "func": "const d = msg.payload || {};\nconst online = Boolean(d.online);\n\nconst msgOnline = {\n    payload: online ? '<span style=\"color:#22c55e;font-weight:bold;\">● TRỰC TUYẾN</span>' : '<span style=\"color:#ef4444;font-weight:bold;\">● MẤT KẾT NỐI</span>'\n};\nconst msgLock = {\n    payload: !online ? '--' : (d.locked ? '<span style=\"color:#ef4444;font-weight:bold;\">ĐÃ KHÓA</span>' : '<span style=\"color:#22c55e;font-weight:bold;\">ĐÃ MỞ</span>')\n};\nconst msgDoor = {\n    payload: !online ? '--' : (d.door_open ? '<span style=\"color:#f59e0b;font-weight:bold;\">CỬA ĐANG MỞ</span>' : '<span style=\"color:#38bdf8;font-weight:bold;\">CỬA ĐANG ĐÓNG</span>')\n};\nconst msgAlarm = {\n    payload: !online ? '--' : (d.alarm ? '<span style=\"color:#ef4444;font-weight:bold;\">⚠ ĐANG BÁO ĐỘNG</span>' : (d.lockout ? '<span style=\"color:#f59e0b;font-weight:bold;\">TẠM KHÓA 30s</span>' : '<span style=\"color:#22c55e;\">An toàn</span>'))\n};\nconst msgRssi = {\n    payload: online && d.wifi_rssi !== undefined ? `${d.wifi_rssi} dBm` : '--'\n};\nconst msgCount = {\n    payload: online && d.finger_count !== undefined ? `${d.finger_count} mẫu (${d.fp_ready ? 'AS608 OK' : 'Chưa gắn FP'})` : '--'\n};\n\nreturn [msgOnline, msgLock, msgDoor, msgAlarm, msgRssi, msgCount];",
     "outputs": 6,
     "timeout": 0,
     "noerr": 0,
@@ -947,7 +947,7 @@
     "height": 1,
     "passthru": false,
     "label": "Xóa tất cả vân tay",
-    "tooltip": "Xóa toàn bộ mẫu vân tay trên R558S",
+    "tooltip": "Xóa toàn bộ mẫu vân tay trên AS608",
     "color": "#ffffff",
     "bgcolor": "#991b1b",
     "icon": "delete_forever",

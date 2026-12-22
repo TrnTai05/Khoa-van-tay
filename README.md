@@ -19,7 +19,7 @@ Dự án được tạo ra nhằm loại bỏ những bất tiện của các lo
 ## 3. Phần cứng dự kiến.
 
 1. ESP32 CP2102.
-2. Cảm biến vân tay điện dung R558S.
+2. Cảm biến vân tay quang học AS608.
 3. Cảm biến từ MC38.
 4. Ma trận bàn phím 4x3.
 5. Còi báo Buzzer.
@@ -75,7 +75,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 | STT | Linh kiện | Thông số chính | SL |
 | :---: | :--- | :--- | :---: |
 | 1 | ESP32 DOIT DevKit V1 | ESP-WROOM-32, CP2102, 30 chân | 1 |
-| 2 | Cảm biến vân tay R558S | Điện dung, **3.3V** TTL UART (57600 bps) | 1 |
+| 2 | Cảm biến vân tay AS608 | Quang học, **3.3V** TTL UART (57600 bps) | 1 |
 | 3 | Màn hình OLED 1.3 inch I2C | 128×64, driver **SH1106**, `0x3C` | 1 |
 | 4 | Ma trận bàn phím 4×3 | Phím `0-9`, `*`, `#`, 7 chân | 1 |
 | 5 | Động cơ Servo SG90 | PWM 50Hz, nguồn **5V riêng** | 1 |
@@ -84,14 +84,14 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 | 8 | Đèn LED 5mm (Xanh + Đỏ) | Báo trạng thái mở / khóa / cảnh báo | 2 |
 | 9 | Linh kiện phụ | Transistor NPN S8050/BC547, R 1kΩ (×1), R 220–330Ω (×2), tụ 470µF 16V (×1), Adapter 5V-2A, breadboard, dây Dupont, cáp Micro-USB dữ liệu | 1 bộ |
 
-> **Chi phí tham khảo:** ~550.000 – 850.000 VNĐ.
+> **Chi phí tham khảo:** ~480.000 – 760.000 VNĐ.
 
 ## 7. Sơ đồ nối chân ESP32
 
 | Thiết bị | Chân thiết bị | Chân ESP32 | Lưu ý |
 | :--- | :--- | :--- | :--- |
 | OLED 1.3" SH1106 | SDA / SCL | **GPIO 21** / **GPIO 22** | Nguồn `3.3V`, địa chỉ `0x3C` |
-| Vân tay R558S | TXD / RXD / TOUCH_OUT | **GPIO 16** / **GPIO 17** / **GPIO 5** | **BẮT BUỘC `3.3V`** (`VCC_WAKEUP → 3V3`), không cắm 5V |
+| Vân tay AS608 | TX / RX *(WAK tùy chọn)* | **GPIO 16** / **GPIO 17** *(GPIO 5)* | Nguồn **`3.3V`**, 4 dây chuẩn (`FP_USE_TOUCH_PIN = false`) |
 | Bàn phím 4×3 (Rows) | R1, R2, R3, R4 | **GPIO 13, 14, 27, 26** | Bỏ qua GPIO 12 |
 | Bàn phím 4×3 (Cols) | C1, C2, C3 | **GPIO 25, 33, 32** | `INPUT_PULLUP` |
 | Servo SG90 | Signal | **GPIO 18** | Nguồn `5V` ngoài + chung GND |
@@ -105,7 +105,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 - `include/config.h`: Định nghĩa chân GPIO, góc Servo, hằng số thời gian & bảo mật, MQTT topics.
 - `DisplayManager`: Điều khiển OLED 1.3" **SH1106** (I2C 400kHz, **dirty-flag** chống vẽ thừa, hiển thị **đồng hồ thực NTP UTC+7**, trạng thái WiFi/MQTT/FP, KHÓA/MỞ, Cửa Đóng/Mở, nhập PIN ẩn `*`, tiến trình thêm vân tay, cảnh báo/lockout).
 - `DoorHardware`: Servo SG90 (**tự ngắt PWM sau 700ms** chống rè/nóng), debounce cảm biến MC38 (80ms), LED & Buzzer non-blocking.
-- `FingerprintManager`: Giao tiếp R558S (UART2 57600 bps), tận dụng chân **`TOUCH_OUT` (GPIO 5)** chỉ quét khi có tay chạm + chống quét lặp khi giữ ngón tay, **state-machine Enroll** qua MQTT, cache số lượng mẫu, lưu tên thành viên trong `Preferences` (NVS).
+- `FingerprintManager`: Giao tiếp **AS608** (UART2 57600 bps, bỏ lệnh `LEDcontrol` của dòng R503/R558S), chống quét lặp khi giữ ngón tay, tùy chọn chân `WAK/TCH` (`GPIO 5`, mặc định tắt cho mạch 4 dây), **state-machine Enroll** qua MQTT, cache số lượng mẫu, lưu tên thành viên trong `Preferences` (NVS).
 - `MqttManager`: Tự động kết nối lại WiFi/MQTT (`_wifiClient.setTimeout(2)`, vẫn mở khóa offline bình thường), `setBufferSize(2048)`, LWT `{"online":false}`.
 - **Độ ổn định & bảo vệ**: Task Watchdog (`esp_task_wdt`, 15s) tự khởi động lại nếu treo; tách riêng báo động `DOOR_LEFT_OPEN` (tự tắt khi đóng cửa) và `FORCED_ENTRY` (giữ báo động cho đến khi xác thực/tắt từ xa).
 - **Tính năng an ninh**:

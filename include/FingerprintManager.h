@@ -59,9 +59,6 @@ public:
     String getUserName(uint16_t id);
     void getUsersJson(JsonDocument& doc);
 
-    // LED vong tren cam bien R558S
-    void setRingColor(uint8_t control, uint8_t speed, uint8_t color, uint8_t count = 0);
-
 private:
     HardwareSerial _serial;
     Adafruit_Fingerprint _finger;

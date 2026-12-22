@@ -132,7 +132,6 @@ static void performUnlock(const char* method, int32_t userId, const char* userNa
 
     hardware.unlock();
     hardware.playBeep(BeepPattern::SUCCESS);
-    fp.setRingColor(FINGERPRINT_LED_FLASHING, 40, FINGERPRINT_LED_BLUE, 2);
 
     doorOpenedSinceUnlock = hardware.isDoorOpen();
     autoLockPending = !hardware.isDoorOpen();
@@ -148,7 +147,6 @@ static void performLock(const char* method, const char* reason) {
     doorOpenedSinceUnlock = false;
     hardware.lock();
     hardware.playBeep(BeepPattern::INFO);
-    fp.setRingColor(FINGERPRINT_LED_BREATHING, 120, FINGERPRINT_LED_BLUE);
 
     display.showMessage("DA KHOA CUA", reason, "", 1800);
     mqtt.publishEvent("LOCK", method, -1, "", reason);
@@ -158,7 +156,6 @@ static void performLock(const char* method, const char* reason) {
 static void registerAuthFailure(const char* method, const char* message) {
     failedAttempts++;
     hardware.playBeep(BeepPattern::ERROR_BEEP);
-    fp.setRingColor(FINGERPRINT_LED_FLASHING, 40, FINGERPRINT_LED_RED, 2);
 
     char sub[32];
     snprintf(sub, sizeof(sub), "Sai %u/%u lan", failedAttempts, MAX_FAILED_ATTEMPTS);
@@ -442,7 +439,7 @@ void loop() {
     // 6. Xu ly ban phim 4x3
     handleKeypad();
 
-    // 7. Xu ly van tay R558S
+    // 7. Xu ly van tay AS608
     if (fp.isEnrolling()) {
         fp.updateEnroll();
     } else if (!lockoutActive) {
