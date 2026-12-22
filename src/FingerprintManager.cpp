@@ -6,6 +6,11 @@ FingerprintManager::FingerprintManager()
 bool FingerprintManager::begin() {
     _prefs.begin("fp_users", false);
 
+    if (FP_USE_TOUCH_PIN) {
+        pinMode(PIN_FP_TOUCH, INPUT_PULLDOWN);
+        Serial.printf("[R558S] Bat che do TOUCH_OUT tren GPIO %u\n", PIN_FP_TOUCH);
+    }
+
     _finger.begin(FP_BAUD_RATE);
     // Dam bao UART2 dung dung chan RX=16, TX=17 tren ESP32
     _serial.begin(FP_BAUD_RATE, SERIAL_8N1, PIN_FP_RX, PIN_FP_TX);
@@ -14,15 +19,21 @@ bool FingerprintManager::begin() {
     if (_finger.verifyPassword()) {
         _ready = true;
         _finger.getParameters();
-        _finger.getTemplateCount();
+        refreshCountCache();
         Serial.printf("[R558S] Da ket noi cam bien van tay! Dung luong: %u, Da luu: %u\n",
-                      _finger.capacity, _finger.templateCount);
+                      _finger.capacity, _cachedCount);
         setRingColor(FINGERPRINT_LED_BREATHING, 120, FINGERPRINT_LED_BLUE);
     } else {
         _ready = false;
+        refreshCountCache();
         Serial.println("[R558S] Khong tim thay cam bien van tay (che do du phong PIN/MQTT van hoat dong)");
     }
     return _ready;
+}
+
+bool FingerprintManager::isFingerTouched() const {
+    if (!FP_USE_TOUCH_PIN) return true;
+    return digitalRead(PIN_FP_TOUCH) == FP_TOUCH_ACTIVE_LEVEL;
 }
 
 void FingerprintManager::setRingColor(uint8_t control, uint8_t speed, uint8_t color, uint8_t count) {
@@ -65,17 +76,18 @@ String FingerprintManager::getUserName(uint16_t id) {
     return "User " + String(id);
 }
 
-uint16_t FingerprintManager::getCount() {
+void FingerprintManager::refreshCountCache() {
     if (_ready) {
         if (_finger.getTemplateCount() == FINGERPRINT_OK) {
-            return _finger.templateCount;
+            _cachedCount = _finger.templateCount;
+            return;
         }
     }
     uint16_t count = 0;
     for (uint16_t id = 1; id <= MAX_FINGER_ID; id++) {
         if (_prefs.isKey(makeKey(id).c_str())) count++;
     }
-    return count;
+    _cachedCount = count;
 }
 
 void FingerprintManager::getUsersJson(JsonDocument& doc) {
@@ -95,6 +107,30 @@ FingerScanResult FingerprintManager::pollScan() {
     if (!_ready || isEnrolling()) return result;
 
     uint32_t now = millis();
+
+    // Cho nguoi dung nhac ngon tay ra + het cooldown truoc khi cho phep quet lai
+    if (_waitFingerRelease) {
+        if (FP_USE_TOUCH_PIN) {
+            if (!isFingerTouched() && (now - _lastResultMs) >= FP_POST_SCAN_COOLDOWN_MS) {
+                _waitFingerRelease = false;
+            }
+            return result;
+        } else {
+            if ((now - _lastResultMs) < FP_POST_SCAN_COOLDOWN_MS) return result;
+            if ((now - _lastScanMs) < FP_SCAN_INTERVAL_MS) return result;
+            _lastScanMs = now;
+            if (_finger.getImage() == FINGERPRINT_NOFINGER) {
+                _waitFingerRelease = false;
+            }
+            return result;
+        }
+    }
+
+    // Neu dung chan TOUCH_OUT thi chi goi UART khi co ngon tay cham vao cam bien
+    if (FP_USE_TOUCH_PIN && !isFingerTouched()) {
+        return result;
+    }
+
     if ((now - _lastScanMs) < FP_SCAN_INTERVAL_MS) return result;
     _lastScanMs = now;
 
@@ -110,6 +146,8 @@ FingerScanResult FingerprintManager::pollScan() {
     p = _finger.image2Tz();
     if (p != FINGERPRINT_OK) {
         result.status = FingerScanStatus::NOT_FOUND;
+        _waitFingerRelease = true;
+        _lastResultMs = now;
         return result;
     }
 
@@ -119,11 +157,15 @@ FingerScanResult FingerprintManager::pollScan() {
         result.id = _finger.fingerID;
         result.confidence = _finger.confidence;
         result.name = getUserName(result.id);
+        _waitFingerRelease = true;
+        _lastResultMs = now;
         return result;
     }
 
     if (p == FINGERPRINT_NOTFOUND) {
         result.status = FingerScanStatus::NOT_FOUND;
+        _waitFingerRelease = true;
+        _lastResultMs = now;
         return result;
     }
 
@@ -248,7 +290,10 @@ void FingerprintManager::updateEnroll() {
             }
 
             saveUserName(_enrollId, _enrollName);
+            refreshCountCache();
             _enrollState = EnrollState::IDLE;
+            _waitFingerRelease = true;
+            _lastResultMs = now;
             setRingColor(FINGERPRINT_LED_FLASHING, 50, FINGERPRINT_LED_BLUE, 2);
             emitEnroll("SUCCESS", "Them van tay thanh cong!");
             break;
@@ -269,6 +314,7 @@ bool FingerprintManager::deleteFinger(uint16_t id) {
     }
     if (ok) {
         removeUserName(id);
+        refreshCountCache();
     }
     return ok;
 }
@@ -280,6 +326,7 @@ bool FingerprintManager::emptyDatabase() {
     }
     if (ok) {
         clearAllUserNames();
+        _cachedCount = 0;
     }
     return ok;
 }

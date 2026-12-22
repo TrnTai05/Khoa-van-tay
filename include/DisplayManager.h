@@ -18,7 +18,8 @@ public:
     void showAlarm(const char* title, const char* detail);
 
     void renderHome(bool wifiOk, bool mqttOk, bool locked, bool doorOpen,
-                    bool fpReady, const String& pinBuffer, bool alarmActive);
+                    bool fpReady, const String& pinBuffer, bool alarmActive,
+                    const char* timeStr, const char* dateStr);
     void update();
 
     bool isOverlayActive() const;
@@ -30,6 +31,18 @@ private:
     bool _overlayActive = false;
     uint32_t _overlayUntilMs = 0;
 
-    void drawHeader(bool wifiOk, bool mqttOk, bool fpReady);
+    // Dirty-flag snapshot de tranh ve lai OLED khong can thiet
+    bool   _forceRedraw     = true;
+    bool   _lastWifiOk      = false;
+    bool   _lastMqttOk      = false;
+    bool   _lastLocked      = false;
+    bool   _lastDoorOpen    = false;
+    bool   _lastFpReady     = false;
+    bool   _lastAlarmActive = false;
+    String _lastPinBuffer;
+    String _lastTimeStr;
+    String _lastDateStr;
+
+    void drawHeader(bool wifiOk, bool mqttOk, bool fpReady, const char* timeStr);
     void drawCenteredText(int16_t y, const char* text, uint8_t textSize);
 };

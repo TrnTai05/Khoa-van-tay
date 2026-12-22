@@ -40,7 +40,9 @@
 | | `VCC` / `GND` | `3V3` / `GND` | | |
 | **Vân tay R558S** | `TXD` | **GPIO 16 (RX2)** | **`3.3V`** | **Không cắm 5V!** |
 | | `RXD` | **GPIO 17 (TX2)** | | Kiểm tra thứ tự dây theo nhãn PCB |
-| | `VCC` / `GND` | `3V3` / `GND` | | Có thể bỏ trống chân Touch/Wakeup |
+| | `TOUCH_OUT` | **GPIO 5** | | Chỉ quét khi có tay chạm (`INPUT_PULLDOWN`) |
+| | `VCC_WAKEUP` | `3V3` | | Cấp nguồn mạch nhận diện chạm |
+| | `VCC` / `GND` | `3V3` / `GND` | | Nếu chỉ đấu 4 dây, đổi `FP_USE_TOUCH_PIN = false` |
 | **Bàn phím 4×3** | Hàng `R1, R2, R3, R4` | **GPIO 13, 14, 27, 26** | Không cần | Bỏ qua GPIO 12 (strapping pin) |
 | | Cột `C1, C2, C3` | **GPIO 25, 33, 32** | | Dùng nội trở `INPUT_PULLUP` |
 | **Servo SG90** | Dây tín hiệu (Cam/Vàng) | **GPIO 18** | **`5V` ngoài** | **Chung GND** với ESP32 + tụ 470µF |
@@ -56,8 +58,8 @@ Dòng cảm biến điện dung **GROW R558 / R558S** thường có 6 dây với
 2. `GND` — thường dây Đỏ hoặc Đen tùy lô sản xuất
 3. `TXD` — nối vào **GPIO 16 (RX2)**
 4. `RXD` — nối vào **GPIO 17 (TX2)**
-5. `VCC_WAKEUP` — có thể nối 3.3V hoặc bỏ trống nếu không dùng chế độ ngủ
-6. `TOUCH_OUT` — tín hiệu chạm (tùy chọn)
+5. `VCC_WAKEUP` — nối vào **3.3V** để cấp nguồn mạch phát hiện chạm
+6. `TOUCH_OUT` — nối vào **GPIO 5** (bật/tắt qua `FP_USE_TOUCH_PIN` trong `include/config.h`)
 
 > ⚠️ **Cảnh báo kỹ thuật quan trọng:**
 > 1. **R558S bắt buộc dùng 3.3V** (tuyệt đối không cắm 5V). Luôn kiểm tra kỹ ký hiệu chân trên mạch cảm biến hoặc datasheet của shop bán vì màu dây khác nhau giữa các lô hàng.

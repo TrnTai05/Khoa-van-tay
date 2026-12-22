@@ -38,7 +38,11 @@ public:
 
 private:
     Servo _servo;
+    bool _servoAttached = false;
+    uint32_t _servoDetachAtMs = 0;
     bool _locked = true;
+
+    void moveServo(int angle);
 
     // Door sensor MC38 debounce
     bool _rawDoorState = false;

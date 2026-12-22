@@ -91,7 +91,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 | Thiết bị | Chân thiết bị | Chân ESP32 | Lưu ý |
 | :--- | :--- | :--- | :--- |
 | OLED 1.3" SH1106 | SDA / SCL | **GPIO 21** / **GPIO 22** | Nguồn `3.3V`, địa chỉ `0x3C` |
-| Vân tay R558S | TXD / RXD | **GPIO 16 (RX2)** / **GPIO 17 (TX2)** | **BẮT BUỘC `3.3V`**, không cắm 5V |
+| Vân tay R558S | TXD / RXD / TOUCH_OUT | **GPIO 16** / **GPIO 17** / **GPIO 5** | **BẮT BUỘC `3.3V`** (`VCC_WAKEUP → 3V3`), không cắm 5V |
 | Bàn phím 4×3 (Rows) | R1, R2, R3, R4 | **GPIO 13, 14, 27, 26** | Bỏ qua GPIO 12 |
 | Bàn phím 4×3 (Cols) | C1, C2, C3 | **GPIO 25, 33, 32** | `INPUT_PULLUP` |
 | Servo SG90 | Signal | **GPIO 18** | Nguồn `5V` ngoài + chung GND |
@@ -103,10 +103,11 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 
 - `include/secrets.h`: Cấu hình WiFi, MQTT Broker, mật khẩu PIN mặc định (`123456`).
 - `include/config.h`: Định nghĩa chân GPIO, góc Servo, hằng số thời gian & bảo mật, MQTT topics.
-- `DisplayManager`: Điều khiển OLED 1.3" **SH1106** (trạng thái WiFi/MQTT/FP, KHÓA/MỞ, Cửa Đóng/Mở, nhập PIN ẩn `*`, tiến trình thêm vân tay, cảnh báo/lockout).
-- `DoorHardware`: Servo SG90, debounce cảm biến MC38 (80ms), LED & Buzzer non-blocking.
-- `FingerprintManager`: Giao tiếp R558S (UART2 57600 bps), quét vân tay non-blocking, **state-machine Enroll** qua MQTT, lưu tên thành viên theo ID trong `Preferences` (NVS).
-- `MqttManager`: Tự động kết nối lại WiFi/MQTT (vẫn mở khóa offline bình thường), `setBufferSize(1024)`, LWT `{"online":false}`.
+- `DisplayManager`: Điều khiển OLED 1.3" **SH1106** (I2C 400kHz, **dirty-flag** chống vẽ thừa, hiển thị **đồng hồ thực NTP UTC+7**, trạng thái WiFi/MQTT/FP, KHÓA/MỞ, Cửa Đóng/Mở, nhập PIN ẩn `*`, tiến trình thêm vân tay, cảnh báo/lockout).
+- `DoorHardware`: Servo SG90 (**tự ngắt PWM sau 700ms** chống rè/nóng), debounce cảm biến MC38 (80ms), LED & Buzzer non-blocking.
+- `FingerprintManager`: Giao tiếp R558S (UART2 57600 bps), tận dụng chân **`TOUCH_OUT` (GPIO 5)** chỉ quét khi có tay chạm + chống quét lặp khi giữ ngón tay, **state-machine Enroll** qua MQTT, cache số lượng mẫu, lưu tên thành viên trong `Preferences` (NVS).
+- `MqttManager`: Tự động kết nối lại WiFi/MQTT (`_wifiClient.setTimeout(2)`, vẫn mở khóa offline bình thường), `setBufferSize(2048)`, LWT `{"online":false}`.
+- **Độ ổn định & bảo vệ**: Task Watchdog (`esp_task_wdt`, 15s) tự khởi động lại nếu treo; tách riêng báo động `DOOR_LEFT_OPEN` (tự tắt khi đóng cửa) và `FORCED_ENTRY` (giữ báo động cho đến khi xác thực/tắt từ xa).
 - **Tính năng an ninh**:
   - Tự động chốt cửa sau `2s` khi đóng cửa (hoặc `8s` nếu mở khóa mà không mở cửa).
   - Phím tắt `0#` trên bàn phím khi cửa đang mở để khóa ngay.
@@ -117,7 +118,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 ## 9. Giao thức MQTT & Node-RED Dashboard
 
 - Tài liệu chi tiết topic & JSON payload: [docs/MQTT_Protocol.md](docs/MQTT_Protocol.md)
-- Node-RED flow & hướng dẫn: [node-red/flows.json](node-red/flows.json) và [node-red/README.md](node-red/README.md)
+- Node-RED flow & hướng dẫn: [node-red/flows.json](node-red/flows.json) và [node-red/README.md](node-red/README.md) (tích hợp **cảnh báo Telegram Bot** và **lưu lịch sử bền vững CSV/JSON** không mất khi tắt/mở máy).
 - Broker mặc định: `broker.emqx.io:1883` với tiền tố topic `trntai05/khoavantay`.
 
 ## 10. Hướng dẫn build, nạp code & chạy Dashboard

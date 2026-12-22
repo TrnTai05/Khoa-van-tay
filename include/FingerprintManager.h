@@ -39,6 +39,7 @@ public:
 
     bool isReady() const { return _ready; }
     bool isEnrolling() const { return _enrollState != EnrollState::IDLE; }
+    bool isFingerTouched() const;
 
     void setEnrollCallback(EnrollCallback cb) { _enrollCallback = cb; }
 
@@ -53,7 +54,8 @@ public:
     // Quan ly du lieu van tay & NVS ten thanh vien
     bool deleteFinger(uint16_t id);
     bool emptyDatabase();
-    uint16_t getCount();
+    uint16_t getCount() const { return _cachedCount; }
+    void refreshCountCache();
     String getUserName(uint16_t id);
     void getUsersJson(JsonDocument& doc);
 
@@ -66,7 +68,10 @@ private:
     Preferences _prefs;
     bool _ready = false;
 
+    uint16_t _cachedCount = 0;
     uint32_t _lastScanMs = 0;
+    bool     _waitFingerRelease = false;
+    uint32_t _lastResultMs = 0;
 
     // Enroll state machine
     EnrollState _enrollState = EnrollState::IDLE;

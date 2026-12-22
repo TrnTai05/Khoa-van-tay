@@ -11,8 +11,9 @@ void MqttManager::begin() {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
 
+    _wifiClient.setTimeout(2); // 2 giay (API ESP32 WiFiClient tinh bang giay)
     _mqtt.setServer(MQTT_SERVER, MQTT_PORT);
-    _mqtt.setBufferSize(1024);
+    _mqtt.setBufferSize(2048);
     _mqtt.setCallback(mqttCallbackTrampoline);
 
     if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0) {

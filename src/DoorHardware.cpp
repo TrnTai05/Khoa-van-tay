@@ -10,10 +10,6 @@ void DoorHardware::begin() {
 
     setBuzzerOutput(false);
 
-    // Cau hinh Servo SG90 tren ESP32 (Arduino-ESP32 Core 2.x + ESP32Servo 1.2.x)
-    _servo.setPeriodHertz(50);
-    _servo.attach(PIN_SERVO, 500, 2400);
-
     // Doc trang thai ban dau cua cam bien tu MC38
     _rawDoorState = (digitalRead(PIN_DOOR_SENSOR) == HIGH);
     _doorOpen = _rawDoorState;
@@ -22,15 +18,25 @@ void DoorHardware::begin() {
     lock();
 }
 
+void DoorHardware::moveServo(int angle) {
+    if (!_servoAttached) {
+        _servo.setPeriodHertz(50);
+        _servo.attach(PIN_SERVO, 500, 2400);
+        _servoAttached = true;
+    }
+    _servo.write(angle);
+    _servoDetachAtMs = millis() + SERVO_MOVE_TIME_MS;
+}
+
 void DoorHardware::lock() {
     _locked = true;
-    _servo.write(SERVO_LOCK_ANGLE);
+    moveServo(SERVO_LOCK_ANGLE);
     applyLeds();
 }
 
 void DoorHardware::unlock() {
     _locked = false;
-    _servo.write(SERVO_UNLOCK_ANGLE);
+    moveServo(SERVO_UNLOCK_ANGLE);
     applyLeds();
 }
 
@@ -126,6 +132,12 @@ void DoorHardware::silenceAlarm() {
 
 void DoorHardware::update() {
     uint32_t now = millis();
+
+    // Tu ngat PWM servo SG90 sau khi xoay xong de tranh re/nong/hao dong
+    if (_servoAttached && static_cast<int32_t>(now - _servoDetachAtMs) >= 0) {
+        _servo.detach();
+        _servoAttached = false;
+    }
 
     // Xu ly chuoi beep ngan/thanh cong/loi
     if (_stepCount > 0) {

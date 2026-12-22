@@ -2,6 +2,8 @@
 #include <Keypad.h>
 #include <Preferences.h>
 #include <ArduinoJson.h>
+#include <esp_task_wdt.h>
+#include <time.h>
 
 #include "config.h"
 #include "DisplayManager.h"
@@ -45,6 +47,14 @@ static bool     doorOpenedSinceUnlock = false;
 
 static uint32_t doorOpenedAtMs      = 0;
 static bool     doorLeftOpenAlerted = false;
+
+enum class AlarmType : uint8_t {
+    NONE,
+    DOOR_LEFT_OPEN,
+    FORCED_ENTRY
+};
+static AlarmType activeAlarm        = AlarmType::NONE;
+static bool      ntpStarted         = false;
 
 static uint32_t lastStatusPubMs     = 0;
 static uint32_t lastDisplayMs       = 0;
@@ -93,11 +103,26 @@ static void publishUserList() {
 }
 
 static void clearAlarm(const char* sourceMsg) {
-    if (hardware.isAlarmActive()) {
+    if (hardware.isAlarmActive() || activeAlarm != AlarmType::NONE) {
         hardware.silenceAlarm();
+        activeAlarm = AlarmType::NONE;
         mqtt.publishAlert("ALERT_CLEARED", "INFO", sourceMsg);
     }
     doorLeftOpenAlerted = false;
+}
+
+static void getFormattedClock(char* timeBuf, size_t tLen, char* dateBuf, size_t dLen) {
+    struct tm timeinfo;
+    // timeout = 0ms de KHONG BAO GIO block loop() hoac kich hoat Watchdog
+    if (getLocalTime(&timeinfo, 0) && (timeinfo.tm_year + 1900) >= 2024) {
+        snprintf(timeBuf, tLen, "%02d:%02d:%02d",
+                 timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+        snprintf(dateBuf, dLen, "%02d/%02d/%04d",
+                 timeinfo.tm_mday, timeinfo.tm_mon + 1, timeinfo.tm_year + 1900);
+    } else {
+        snprintf(timeBuf, tLen, "--:--:--");
+        if (dLen > 0) dateBuf[0] = '\0';
+    }
 }
 
 static void performUnlock(const char* method, int32_t userId, const char* userName, const char* oledMsg) {
@@ -305,6 +330,7 @@ static void handleDoorLogic() {
 
             if (hardware.isLocked()) {
                 // Cua bi cay/mo khi dang o trang thai KHOA!
+                activeAlarm = AlarmType::FORCED_ENTRY;
                 hardware.setAlarmActive(true);
                 display.showAlarm("CUA BI MO TRAI PHEP", "Kiem tra ngay!");
                 mqtt.publishAlert("FORCED_ENTRY", "HIGH", "Phat hien cua bi mo khi dang khoa!");
@@ -314,9 +340,11 @@ static void handleDoorLogic() {
             }
         } else if (hardware.doorJustClosed()) {
             doorLeftOpenAlerted = false;
-            if (hardware.isAlarmActive()) {
-                // Giu canh bao FORCED_ENTRY cho den khi xac thuc hoac tat tu xa
+            if (activeAlarm == AlarmType::DOOR_LEFT_OPEN) {
+                // Tu tat bao dong khi nguoi dung da dong cua lai
+                clearAlarm("Cua da duoc dong lai");
             }
+            // Neu la FORCED_ENTRY thi van giu bao dong cho den khi xac thuc hoac tat tu xa
             if (!hardware.isLocked() && doorOpenedSinceUnlock) {
                 autoLockPending = true;
                 autoLockAtMs = now + AUTO_LOCK_AFTER_CLOSE_MS;
@@ -326,9 +354,10 @@ static void handleDoorLogic() {
     }
 
     // Canh bao cua mo qua lau (30s)
-    if (hardware.isDoorOpen() && !doorLeftOpenAlerted && !hardware.isAlarmActive()) {
+    if (hardware.isDoorOpen() && !doorLeftOpenAlerted && activeAlarm == AlarmType::NONE) {
         if ((now - doorOpenedAtMs) >= DOOR_OPEN_ALARM_MS) {
             doorLeftOpenAlerted = true;
+            activeAlarm = AlarmType::DOOR_LEFT_OPEN;
             hardware.setAlarmActive(true);
             display.showAlarm("CUA MO QUA LAU", "Vui long dong cua!");
             mqtt.publishAlert("DOOR_LEFT_OPEN", "MEDIUM", "Cua mo lien tuc qua 30 giay!");
@@ -366,16 +395,27 @@ void setup() {
     mqtt.setCommandCallback(onMqttCommand);
     mqtt.begin();
 
-    display.showBootScreen("San sang!", "ESP32 + MQTT");
+    display.showBootScreen("San sang!", "ESP32 + MQTT + WDT");
     delay(600);
     lastStatusPubMs = millis();
+
+    // Kich hoat Task Watchdog (tu reset neu loop bi treo qua 15 giay)
+    esp_task_wdt_init(WDT_TIMEOUT_SEC, true);
+    esp_task_wdt_add(NULL);
+    Serial.printf("[WDT] Da kich hoat Task Watchdog (%lus)\n", static_cast<unsigned long>(WDT_TIMEOUT_SEC));
 }
 
 void loop() {
+    esp_task_wdt_reset();
     uint32_t now = millis();
 
-    // 1. Cap nhat mang & MQTT
+    // 1. Cap nhat mang & MQTT + khoi dong NTP khi co WiFi
     mqtt.loop();
+    if (mqtt.isWifiConnected() && !ntpStarted) {
+        configTime(NTP_GMT_OFFSET_SEC, NTP_DAYLIGHT_OFFSET_SEC, NTP_SERVER_1, NTP_SERVER_2, NTP_SERVER_3);
+        ntpStarted = true;
+        Serial.println("[NTP] Da khoi dong dong bo gio thuc UTC+7");
+    }
 
     // 2. Cap nhat còi/LED & overlay man hinh
     hardware.update();
@@ -421,13 +461,16 @@ void loop() {
         publishCurrentStatus();
     }
 
-    // 9. Cap nhat man hinh OLED (5 Hz)
+    // 9. Cap nhat man hinh OLED (5 Hz, co dirty-flag + dong ho NTP)
     if ((now - lastDisplayMs) >= 200) {
         lastDisplayMs = now;
         if (lockoutActive) {
             uint32_t rem = (lockoutUntilMs > now) ? ((lockoutUntilMs - now + 999) / 1000) : 0;
             display.showLockout(rem);
         } else if (!display.isOverlayActive()) {
+            char timeStr[12];
+            char dateStr[16];
+            getFormattedClock(timeStr, sizeof(timeStr), dateStr, sizeof(dateStr));
             display.renderHome(
                 mqtt.isWifiConnected(),
                 mqtt.isMqttConnected(),
@@ -435,7 +478,9 @@ void loop() {
                 hardware.isDoorOpen(),
                 fp.isReady(),
                 pinInputBuffer,
-                hardware.isAlarmActive()
+                hardware.isAlarmActive(),
+                timeStr,
+                dateStr
             );
         }
     }
