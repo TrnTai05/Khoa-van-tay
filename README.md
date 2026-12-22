@@ -32,8 +32,8 @@ Dự án được tạo ra nhằm loại bỏ những bất tiện của các lo
 <table>
   <tr>
     <td align="center">
-      <img src="assets/Cảm biến điện dung R558S.png" width="200"/><br/>
-      <b>Cảm biến điện dung R558S</b>
+      <img src="assets/Cảm biến quang học AS608.png" width="200"/><br/>
+      <b>Cảm biến quang học AS608</b>
     </td>
     <td align="center">
       <img src="assets/Màn hình oled 1.3 inch.png" width="200"/><br/>
