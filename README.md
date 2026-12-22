@@ -65,3 +65,70 @@ Dự án được tạo ra nhằm loại bỏ những bất tiện của các lo
 <td align="center">
       <img src="assets/So_do_khoi.png" width="400"/><br/>
  </td>
+
+---
+
+## 6. Danh sách linh kiện (BOM) đầy đủ
+
+Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) tại [docs/BOM_va_So_do_noi_day.md](docs/BOM_va_So_do_noi_day.md).
+
+| STT | Linh kiện | Thông số chính | SL |
+| :---: | :--- | :--- | :---: |
+| 1 | ESP32 DOIT DevKit V1 | ESP-WROOM-32, CP2102, 30 chân | 1 |
+| 2 | Cảm biến vân tay R558S | Điện dung, **3.3V** TTL UART (57600 bps) | 1 |
+| 3 | Màn hình OLED 1.3 inch I2C | 128×64, driver **SH1106**, `0x3C` | 1 |
+| 4 | Ma trận bàn phím 4×3 | Phím `0-9`, `*`, `#`, 7 chân | 1 |
+| 5 | Động cơ Servo SG90 | PWM 50Hz, nguồn **5V riêng** | 1 |
+| 6 | Cảm biến từ cửa MC38 | Công tắc từ NC, 2 dây | 1 |
+| 7 | Còi báo Buzzer (Active) | 3.3V–5V DC (kích qua transistor NPN) | 1 |
+| 8 | Đèn LED 5mm (Xanh + Đỏ) | Báo trạng thái mở / khóa / cảnh báo | 2 |
+| 9 | Linh kiện phụ | Transistor NPN S8050/BC547, R 1kΩ (×1), R 220–330Ω (×2), tụ 470µF 16V (×1), Adapter 5V-2A, breadboard, dây Dupont, cáp Micro-USB dữ liệu | 1 bộ |
+
+> **Chi phí tham khảo:** ~550.000 – 850.000 VNĐ.
+
+## 7. Sơ đồ nối chân ESP32
+
+| Thiết bị | Chân thiết bị | Chân ESP32 | Lưu ý |
+| :--- | :--- | :--- | :--- |
+| OLED 1.3" SH1106 | SDA / SCL | **GPIO 21** / **GPIO 22** | Nguồn `3.3V`, địa chỉ `0x3C` |
+| Vân tay R558S | TXD / RXD | **GPIO 16 (RX2)** / **GPIO 17 (TX2)** | **BẮT BUỘC `3.3V`**, không cắm 5V |
+| Bàn phím 4×3 (Rows) | R1, R2, R3, R4 | **GPIO 13, 14, 27, 26** | Bỏ qua GPIO 12 |
+| Bàn phím 4×3 (Cols) | C1, C2, C3 | **GPIO 25, 33, 32** | `INPUT_PULLUP` |
+| Servo SG90 | Signal | **GPIO 18** | Nguồn `5V` ngoài + chung GND |
+| Cảm biến từ MC38 | 2 dây | **GPIO 19** / `GND` | `INPUT_PULLUP`: LOW=Đóng, HIGH=Mở |
+| Còi Buzzer | Điều khiển | **GPIO 23** | Qua R 1kΩ + NPN S8050/BC547 |
+| LED Xanh / LED Đỏ | Anode (+) | **GPIO 4** / **GPIO 2** | Nối tiếp R 220–330Ω về GND |
+
+## 8. Kiến trúc Firmware & Tính năng (PlatformIO)
+
+- `include/secrets.h`: Cấu hình WiFi, MQTT Broker, mật khẩu PIN mặc định (`123456`).
+- `include/config.h`: Định nghĩa chân GPIO, góc Servo, hằng số thời gian & bảo mật, MQTT topics.
+- `DisplayManager`: Điều khiển OLED 1.3" **SH1106** (trạng thái WiFi/MQTT/FP, KHÓA/MỞ, Cửa Đóng/Mở, nhập PIN ẩn `*`, tiến trình thêm vân tay, cảnh báo/lockout).
+- `DoorHardware`: Servo SG90, debounce cảm biến MC38 (80ms), LED & Buzzer non-blocking.
+- `FingerprintManager`: Giao tiếp R558S (UART2 57600 bps), quét vân tay non-blocking, **state-machine Enroll** qua MQTT, lưu tên thành viên theo ID trong `Preferences` (NVS).
+- `MqttManager`: Tự động kết nối lại WiFi/MQTT (vẫn mở khóa offline bình thường), `setBufferSize(1024)`, LWT `{"online":false}`.
+- **Tính năng an ninh**:
+  - Tự động chốt cửa sau `2s` khi đóng cửa (hoặc `8s` nếu mở khóa mà không mở cửa).
+  - Phím tắt `0#` trên bàn phím khi cửa đang mở để khóa ngay.
+  - Báo động `FORCED_ENTRY` khi cửa bị mở lúc đang ở trạng thái KHÓA.
+  - Cảnh báo `DOOR_LEFT_OPEN` khi cửa mở liên tục quá `30s`.
+  - Tạm khóa `30s` (`AUTH_LOCKOUT`) khi xác thực sai `5` lần liên tiếp.
+
+## 9. Giao thức MQTT & Node-RED Dashboard
+
+- Tài liệu chi tiết topic & JSON payload: [docs/MQTT_Protocol.md](docs/MQTT_Protocol.md)
+- Node-RED flow & hướng dẫn: [node-red/flows.json](node-red/flows.json) và [node-red/README.md](node-red/README.md)
+- Broker mặc định: `broker.emqx.io:1883` với tiền tố topic `trntai05/khoavantay`.
+
+## 10. Hướng dẫn build, nạp code & chạy Dashboard
+
+### A. Build & nạp ESP32 bằng PlatformIO (VS Code)
+1. Mở thư mục dự án trong VS Code (đã cài extension **PlatformIO IDE**).
+2. Sửa `WIFI_SSID` và `WIFI_PASSWORD` (và broker MQTT nếu cần) trong [include/secrets.h](include/secrets.h).
+3. Kết nối ESP32 qua cáp Micro-USB có truyền dữ liệu.
+4. Nhấn nút **Build (✓)** để biên dịch, **Upload (→)** để nạp code, và **Serial Monitor (🔌)** ở tốc độ `115200` baud để xem log.
+
+### B. Chạy Node-RED Dashboard
+1. Cài `node-red-dashboard` (nếu chưa có): `cd $env:USERPROFILE\.node-red; npm install node-red-dashboard`.
+2. Import file [node-red/flows.json](node-red/flows.json) vào Node-RED (`http://localhost:1880`) rồi nhấn **Deploy**.
+3. Chạy `node-red` và mở Dashboard tại `http://localhost:1880/ui`.
