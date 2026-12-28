@@ -11,38 +11,45 @@ public:
     DisplayManager();
     bool begin();
 
-    void showBootScreen(const char* line1, const char* line2);
-    void showMessage(const char* title, const char* line1, const char* line2 = "", uint32_t durationMs = 2500);
-    void showEnroll(const char* stepTitle, uint16_t id, const char* name, const char* hint);
-    void showLockout(uint32_t remainingSec);
-    void showAlarm(const char* title, const char* detail);
+    void hienKhoiDong(const char* d1, const char* d2);
+    void hienThongBao(const char* tieuDe, const char* d1, const char* d2 = "", uint32_t ms = 2500);
+    void hienChao(uint16_t id, const char* ten, bool laVanTay, const char* phu, uint32_t ms);
+    void hienMenu();
+    void hienNhap(const char* tieuDe, const char* d1, const char* chu, const char* goiY, bool che = false);
+    void hienXacNhan(const char* tieuDe, const char* d1, const char* d2);
+    void hienThemVT(const char* buoc, uint16_t id, const char* ten, const char* goiY);
+    void hienTamKhoa(uint32_t giay);
+    void hienCanhBao(const char* tieuDe, const char* chiTiet);
+    void xoaManTam();
 
-    void renderHome(bool wifiOk, bool mqttOk, bool locked, bool doorOpen,
-                    bool fpReady, const String& pinBuffer, bool alarmActive,
-                    const char* timeStr, const char* dateStr);
+    void veManChinh(bool wifiOk, bool mqttOk, bool khoa, bool cuaMo,
+                    bool fpOk, const String& nhapPin, bool baoDong,
+                    const char* gio, const char* ngay, int16_t demNguoc = -1);
     void update();
 
-    bool isOverlayActive() const;
-    bool isReady() const { return _ready; }
+    bool dangHienTam() const { return hienTam; }
+    bool isReady() const { return ok; }
+
+    static void boDau(const char* src, char* dst, size_t maxLen);
 
 private:
-    Adafruit_SH1106G _display;
-    bool _ready = false;
-    bool _overlayActive = false;
-    uint32_t _overlayUntilMs = 0;
+    Adafruit_SH1106G oled;
+    bool ok = false;
+    bool hienTam = false;
+    uint32_t hetTam = 0;
 
-    // Dirty-flag snapshot de tranh ve lai OLED khong can thiet
-    bool   _forceRedraw     = true;
-    bool   _lastWifiOk      = false;
-    bool   _lastMqttOk      = false;
-    bool   _lastLocked      = false;
-    bool   _lastDoorOpen    = false;
-    bool   _lastFpReady     = false;
-    bool   _lastAlarmActive = false;
-    String _lastPinBuffer;
-    String _lastTimeStr;
-    String _lastDateStr;
+    bool canVeLai = true;
+    bool cuWifi = false;
+    bool cuMqtt = false;
+    bool cuKhoa = false;
+    bool cuCua = false;
+    bool cuFp = false;
+    bool cuBaoDong = false;
+    String cuPin;
+    String cuGio;
+    String cuNgay;
+    int16_t cuDem = -1;
 
-    void drawHeader(bool wifiOk, bool mqttOk, bool fpReady, const char* timeStr);
-    void drawCenteredText(int16_t y, const char* text, uint8_t textSize);
+    void veHeader(bool wifiOk, bool mqttOk, bool fpOk, const char* gio);
+    void veGiua(int16_t y, const char* chu, uint8_t co);
 };

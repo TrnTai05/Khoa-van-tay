@@ -1,158 +1,142 @@
 #include "MqttManager.h"
 
-MqttManager* MqttManager::s_instance = nullptr;
+MqttManager* MqttManager::inst = nullptr;
 
 MqttManager::MqttManager()
-    : _mqtt(_wifiClient) {
-    s_instance = this;
+    : client(net) {
+    inst = this;
 }
 
 void MqttManager::begin() {
     WiFi.mode(WIFI_STA);
     WiFi.setAutoReconnect(true);
 
-    _wifiClient.setTimeout(2); // 2 giay (API ESP32 WiFiClient tinh bang giay)
-    _mqtt.setServer(MQTT_SERVER, MQTT_PORT);
-    _mqtt.setBufferSize(2048);
-    _mqtt.setCallback(mqttCallbackTrampoline);
+    net.setTimeout(2);
+    client.setServer(MQTT_SERVER, MQTT_PORT);
+    client.setBufferSize(2048);
+    client.setCallback(onMsg);
 
-    if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0) {
-        Serial.println("[WIFI] Luu y: Ban chua cau hinh WIFI_SSID trong include/secrets.h (chay che do offline)");
+    if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0 || strlen(WIFI_SSID) == 0) {
+        Serial.println("Chua cau hinh WiFi trong secrets.h");
     } else {
-        ensureWifi();
+        ketNoiWifi();
     }
 }
 
-void MqttManager::ensureWifi() {
-    if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0) return;
+void MqttManager::ketNoiWifi() {
+    if (strcmp(WIFI_SSID, "YOUR_WIFI_SSID") == 0 || strlen(WIFI_SSID) == 0) return;
     if (WiFi.status() == WL_CONNECTED) return;
 
     uint32_t now = millis();
-    if (_lastWifiAttemptMs == 0 || (now - _lastWifiAttemptMs) >= WIFI_RETRY_INTERVAL_MS) {
-        _lastWifiAttemptMs = now;
-        Serial.printf("[WIFI] Dang ket noi toi %s...\n", WIFI_SSID);
+    if (lastWifi == 0 || (now - lastWifi) >= WIFI_RETRY_MS) {
+        lastWifi = now;
+        Serial.printf("Ket noi WiFi %s\n", WIFI_SSID);
         WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     }
 }
 
-void MqttManager::ensureMqtt() {
-    if (WiFi.status() != WL_CONNECTED) return;
-    if (_mqtt.connected()) return;
+void MqttManager::ketNoiMqtt() {
+    if (WiFi.status() != WL_CONNECTED || client.connected()) return;
 
     uint32_t now = millis();
-    if (_lastMqttAttemptMs == 0 || (now - _lastMqttAttemptMs) >= MQTT_RETRY_INTERVAL_MS) {
-        _lastMqttAttemptMs = now;
+    if (lastMqtt == 0 || (now - lastMqtt) >= MQTT_RETRY_MS) {
+        lastMqtt = now;
 
-        String clientId = "ESP32-KhoaVanTay-" + String(static_cast<uint32_t>(ESP.getEfuseMac()), HEX);
+        String cid = "esp32-khoa-" + String((uint32_t)ESP.getEfuseMac(), HEX);
         const char* user = (strlen(MQTT_USER) > 0) ? MQTT_USER : nullptr;
         const char* pass = (strlen(MQTT_PASS) > 0) ? MQTT_PASS : nullptr;
-        const char* lwtPayload = "{\"online\":false}";
 
-        Serial.printf("[MQTT] Dang ket noi %s:%u (clientId=%s)...\n",
-                      MQTT_SERVER, MQTT_PORT, clientId.c_str());
-
-        if (_mqtt.connect(clientId.c_str(), user, pass, TOPIC_STATUS, 1, true, lwtPayload)) {
-            Serial.println("[MQTT] Ket noi thanh cong!");
-            _mqtt.subscribe(TOPIC_COMMAND);
-            _justConnected = true;
+        Serial.printf("Ket noi MQTT %s:%u\n", MQTT_SERVER, MQTT_PORT);
+        if (client.connect(cid.c_str(), user, pass, TOPIC_STATUS, 1, true, "{\"online\":false}")) {
+            Serial.println("MQTT ok");
+            client.subscribe(TOPIC_COMMAND);
+            vuaKetNoi = true;
         } else {
-            Serial.printf("[MQTT] Ket noi that bai, rc=%d\n", _mqtt.state());
+            Serial.printf("MQTT loi rc=%d\n", client.state());
         }
     }
 }
 
 void MqttManager::loop() {
-    ensureWifi();
+    ketNoiWifi();
     if (WiFi.status() == WL_CONNECTED) {
-        if (!_mqtt.connected()) {
-            ensureMqtt();
-        } else {
-            _mqtt.loop();
-        }
+        if (!client.connected()) ketNoiMqtt();
+        else client.loop();
     }
 
-    // Khi vua ket noi lai MQTT, yeu cau dong bo trang thai & danh sach user
-    if (_justConnected) {
-        _justConnected = false;
-        if (_commandCallback) {
-            JsonDocument syncDoc;
-            syncDoc["cmd"] = "sync";
-            _commandCallback(syncDoc);
+    if (vuaKetNoi) {
+        vuaKetNoi = false;
+        if (cbLenh) {
+            JsonDocument doc;
+            doc["cmd"] = "sync";
+            cbLenh(doc);
         }
     }
 }
 
-void MqttManager::mqttCallbackTrampoline(char* topic, byte* payload, unsigned int length) {
-    if (s_instance) {
-        s_instance->handleMessage(topic, payload, length);
-    }
+void MqttManager::onMsg(char* topic, byte* payload, unsigned int len) {
+    if (inst) inst->xuLyTin(topic, payload, len);
 }
 
-void MqttManager::handleMessage(char* topic, byte* payload, unsigned int length) {
+void MqttManager::xuLyTin(char* topic, byte* payload, unsigned int len) {
     if (strcmp(topic, TOPIC_COMMAND) != 0) return;
 
     JsonDocument doc;
-    DeserializationError err = deserializeJson(doc, payload, length);
-    if (err) {
-        Serial.printf("[MQTT] Loi parse JSON command: %s\n", err.c_str());
+    if (deserializeJson(doc, payload, len)) {
+        Serial.println("Loi JSON command");
         return;
     }
 
-    Serial.printf("[MQTT] Nhan lenh tren %s\n", topic);
-    if (_commandCallback) {
-        _commandCallback(doc);
-    }
+    if (cbLenh) cbLenh(doc);
 }
 
-bool MqttManager::publishJson(const char* topic, const JsonDocument& doc, bool retained) {
-    if (!_mqtt.connected()) return false;
+bool MqttManager::guiJson(const char* topic, const JsonDocument& doc, bool retain) {
+    if (!client.connected()) return false;
     String out;
     serializeJson(doc, out);
-    return _mqtt.publish(topic, out.c_str(), retained);
+    return client.publish(topic, out.c_str(), retain);
 }
 
-bool MqttManager::publishStatus(bool locked, bool doorOpen, bool alarm, bool lockout,
-                                uint16_t fingerCount, bool fpReady) {
+bool MqttManager::guiTrangThai(bool khoa, bool cuaMo, bool baoDong, bool tamKhoa, uint16_t soVt, bool fpOk) {
     JsonDocument doc;
     doc["online"] = true;
-    doc["locked"] = locked;
-    doc["door_open"] = doorOpen;
-    doc["alarm"] = alarm;
-    doc["lockout"] = lockout;
-    doc["wifi_rssi"] = getRssi();
-    doc["finger_count"] = fingerCount;
-    doc["fp_ready"] = fpReady;
-    return publishJson(TOPIC_STATUS, doc, true);
+    doc["locked"] = khoa;
+    doc["door_open"] = cuaMo;
+    doc["alarm"] = baoDong;
+    doc["lockout"] = tamKhoa;
+    doc["wifi_rssi"] = layRssi();
+    doc["finger_count"] = soVt;
+    doc["fp_ready"] = fpOk;
+    return guiJson(TOPIC_STATUS, doc, true);
 }
 
-bool MqttManager::publishEvent(const char* eventType, const char* method,
-                               int32_t userId, const char* userName, const char* message) {
+bool MqttManager::guiSuKien(const char* loai, const char* cach, int32_t id, const char* ten, const char* tb) {
     JsonDocument doc;
-    doc["event"] = eventType;
-    doc["method"] = method;
-    doc["user_id"] = userId;
-    doc["user_name"] = userName ? userName : "";
-    doc["message"] = message ? message : "";
-    return publishJson(TOPIC_EVENTS, doc, false);
+    doc["event"] = loai;
+    doc["method"] = cach;
+    doc["user_id"] = id;
+    doc["user_name"] = ten ? ten : "";
+    doc["message"] = tb ? tb : "";
+    return guiJson(TOPIC_EVENTS, doc, false);
 }
 
-bool MqttManager::publishAlert(const char* alertType, const char* severity, const char* message) {
+bool MqttManager::guiCanhBao(const char* loai, const char* muc, const char* tb) {
     JsonDocument doc;
-    doc["type"] = alertType;
-    doc["severity"] = severity;
-    doc["message"] = message ? message : "";
-    return publishJson(TOPIC_ALERT, doc, false);
+    doc["type"] = loai;
+    doc["severity"] = muc;
+    doc["message"] = tb ? tb : "";
+    return guiJson(TOPIC_ALERT, doc, false);
 }
 
-bool MqttManager::publishEnrollStatus(const char* step, uint16_t id, const char* name, const char* message) {
+bool MqttManager::guiTrangThaiThem(const char* buoc, uint16_t id, const char* ten, const char* tb) {
     JsonDocument doc;
-    doc["step"] = step;
+    doc["step"] = buoc;
     doc["id"] = id;
-    doc["name"] = name ? name : "";
-    doc["message"] = message ? message : "";
-    return publishJson(TOPIC_ENROLL_STATUS, doc, false);
+    doc["name"] = ten ? ten : "";
+    doc["message"] = tb ? tb : "";
+    return guiJson(TOPIC_ENROLL_STATUS, doc, false);
 }
 
-bool MqttManager::publishUsers(const JsonDocument& usersDoc) {
-    return publishJson(TOPIC_USERS, usersDoc, true);
+bool MqttManager::guiDsUser(const JsonDocument& doc) {
+    return guiJson(TOPIC_USERS, doc, true);
 }

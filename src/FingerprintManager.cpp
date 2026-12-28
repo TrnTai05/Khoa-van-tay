@@ -1,318 +1,362 @@
 #include "FingerprintManager.h"
 
 FingerprintManager::FingerprintManager()
-    : _serial(2), _finger(&_serial) {}
+    : fpSerial(2), finger(&fpSerial) {}
 
 bool FingerprintManager::begin() {
-    _prefs.begin("fp_users", false);
+    prefs.begin("fp_users", false);
 
-    if (FP_USE_TOUCH_PIN) {
-        pinMode(PIN_FP_TOUCH, INPUT_PULLDOWN);
-        Serial.printf("[AS608] Bat che do WAK/TCH tren GPIO %u\n", PIN_FP_TOUCH);
+    if (DUNG_CHAN_TOUCH) {
+        pinMode(FP_TOUCH_PIN, INPUT_PULLDOWN);
     }
 
-    _finger.begin(FP_BAUD_RATE);
-    // Dam bao UART2 dung dung chan RX=16, TX=17 tren ESP32
-    _serial.begin(FP_BAUD_RATE, SERIAL_8N1, PIN_FP_RX, PIN_FP_TX);
+    finger.begin(FP_BAUD);
+    fpSerial.begin(FP_BAUD, SERIAL_8N1, FP_RX, FP_TX);
     delay(100);
 
-    if (_finger.verifyPassword()) {
-        _ready = true;
-        _finger.getParameters();
-        refreshCountCache();
-        Serial.printf("[AS608] Da ket noi cam bien van tay quang hoc! Dung luong: %u, Da luu: %u\n",
-                      _finger.capacity, _cachedCount);
+    if (finger.verifyPassword()) {
+        ok = true;
+        finger.getParameters();
+        demLai();
+        Serial.printf("AS608 ok, dung luong %u, da luu %u\n", finger.capacity, soLuong);
     } else {
-        _ready = false;
-        refreshCountCache();
-        Serial.println("[AS608] Khong tim thay cam bien van tay (che do du phong PIN/MQTT van hoat dong)");
+        ok = false;
+        demLai();
+        Serial.println("Khong tim thay AS608");
     }
-    return _ready;
+    return ok;
 }
 
-bool FingerprintManager::isFingerTouched() const {
-    if (!FP_USE_TOUCH_PIN) return true;
-    return digitalRead(PIN_FP_TOUCH) == FP_TOUCH_ACTIVE_LEVEL;
+bool FingerprintManager::coCham() const {
+    if (!DUNG_CHAN_TOUCH) return true;
+    return digitalRead(FP_TOUCH_PIN) == TOUCH_ACTIVE;
 }
 
-String FingerprintManager::makeKey(uint16_t id) {
+String FingerprintManager::taoKey(uint16_t id) {
     return "u" + String(id);
 }
 
-void FingerprintManager::saveUserName(uint16_t id, const String& name) {
-    String clean = name;
-    clean.trim();
-    if (clean.length() == 0) {
-        clean = "User " + String(id);
-    }
-    if (clean.length() > 24) {
-        clean = clean.substring(0, 24);
-    }
-    _prefs.putString(makeKey(id).c_str(), clean);
+void FingerprintManager::luuTen(uint16_t id, const String& ten) {
+    String sach = ten;
+    sach.trim();
+    if (sach.length() == 0) sach = "User " + String(id);
+    if (sach.length() > 24) sach = sach.substring(0, 24);
+    prefs.putString(taoKey(id).c_str(), sach);
 }
 
-void FingerprintManager::removeUserName(uint16_t id) {
-    String key = makeKey(id);
-    if (_prefs.isKey(key.c_str())) {
-        _prefs.remove(key.c_str());
-    }
+void FingerprintManager::xoaTen(uint16_t id) {
+    String key = taoKey(id);
+    if (prefs.isKey(key.c_str())) prefs.remove(key.c_str());
 }
 
-void FingerprintManager::clearAllUserNames() {
-    _prefs.clear();
+void FingerprintManager::xoaHetTen() {
+    prefs.clear();
 }
 
-String FingerprintManager::getUserName(uint16_t id) {
-    String key = makeKey(id);
-    if (_prefs.isKey(key.c_str())) {
-        return _prefs.getString(key.c_str(), "User " + String(id));
+String FingerprintManager::layTen(uint16_t id) {
+    String key = taoKey(id);
+    if (prefs.isKey(key.c_str())) {
+        return prefs.getString(key.c_str(), "User " + String(id));
     }
     return "User " + String(id);
 }
 
-void FingerprintManager::refreshCountCache() {
-    if (_ready) {
-        if (_finger.getTemplateCount() == FINGERPRINT_OK) {
-            _cachedCount = _finger.templateCount;
-            return;
-        }
-    }
-    uint16_t count = 0;
-    for (uint16_t id = 1; id <= MAX_FINGER_ID; id++) {
-        if (_prefs.isKey(makeKey(id).c_str())) count++;
-    }
-    _cachedCount = count;
+bool FingerprintManager::coId(uint16_t id) {
+    if (id < 1 || id > MAX_ID) return false;
+    return prefs.isKey(taoKey(id).c_str());
 }
 
-void FingerprintManager::getUsersJson(JsonDocument& doc) {
+uint16_t FingerprintManager::timIdTrong() {
+    for (uint16_t id = 1; id <= MAX_ID; id++) {
+        if (!prefs.isKey(taoKey(id).c_str())) return id;
+    }
+    return 0;
+}
+
+String FingerprintManager::tomTatId(size_t maxLen) {
+    String out = "ID:";
+    bool co = false;
+    for (uint16_t id = 1; id <= MAX_ID; id++) {
+        if (prefs.isKey(taoKey(id).c_str())) {
+            String them = co ? ("," + String(id)) : (" " + String(id));
+            if (out.length() + them.length() > maxLen) {
+                if (out.length() + 2 <= maxLen) out += "..";
+                break;
+            }
+            out += them;
+            co = true;
+        }
+    }
+    if (!co) return "ID: (trong)";
+    return out;
+}
+
+void FingerprintManager::demLai() {
+    if (ok && finger.getTemplateCount() == FINGERPRINT_OK) {
+        soLuong = finger.templateCount;
+        return;
+    }
+    uint16_t dem = 0;
+    for (uint16_t id = 1; id <= MAX_ID; id++) {
+        if (prefs.isKey(taoKey(id).c_str())) dem++;
+    }
+    soLuong = dem;
+}
+
+void FingerprintManager::layDsJson(JsonDocument& doc) {
     JsonArray arr = doc.to<JsonArray>();
-    for (uint16_t id = 1; id <= MAX_FINGER_ID; id++) {
-        String key = makeKey(id);
-        if (_prefs.isKey(key.c_str())) {
+    for (uint16_t id = 1; id <= MAX_ID; id++) {
+        String key = taoKey(id);
+        if (prefs.isKey(key.c_str())) {
             JsonObject obj = arr.add<JsonObject>();
             obj["id"] = id;
-            obj["name"] = _prefs.getString(key.c_str(), "User " + String(id));
+            obj["name"] = prefs.getString(key.c_str(), "User " + String(id));
         }
     }
 }
 
-FingerScanResult FingerprintManager::pollScan() {
-    FingerScanResult result;
-    if (!_ready || isEnrolling()) return result;
+KetQuaQuet FingerprintManager::quet() {
+    KetQuaQuet kq;
+    if (!ok || dangThem()) return kq;
 
     uint32_t now = millis();
 
-    // Cho nguoi dung nhac ngon tay ra + het cooldown truoc khi cho phep quet lai
-    if (_waitFingerRelease) {
-        if (FP_USE_TOUCH_PIN) {
-            if (!isFingerTouched() && (now - _lastResultMs) >= FP_POST_SCAN_COOLDOWN_MS) {
-                _waitFingerRelease = false;
-            }
-            return result;
+    if (choNhaTay) {
+        if (DUNG_CHAN_TOUCH) {
+            if (!coCham() && (now - lastKetQua) >= FP_COOLDOWN_MS) choNhaTay = false;
+            return kq;
         } else {
-            if ((now - _lastResultMs) < FP_POST_SCAN_COOLDOWN_MS) return result;
-            if ((now - _lastScanMs) < FP_SCAN_INTERVAL_MS) return result;
-            _lastScanMs = now;
-            if (_finger.getImage() == FINGERPRINT_NOFINGER) {
-                _waitFingerRelease = false;
-            }
-            return result;
+            if ((now - lastKetQua) < FP_COOLDOWN_MS) return kq;
+            if ((now - lastScan) < FP_SCAN_MS) return kq;
+            lastScan = now;
+            if (finger.getImage() == FINGERPRINT_NOFINGER) choNhaTay = false;
+            return kq;
         }
     }
 
-    // Neu dung chan TOUCH_OUT thi chi goi UART khi co ngon tay cham vao cam bien
-    if (FP_USE_TOUCH_PIN && !isFingerTouched()) {
-        return result;
-    }
+    if (DUNG_CHAN_TOUCH && !coCham()) return kq;
+    if ((now - lastScan) < FP_SCAN_MS) return kq;
+    lastScan = now;
 
-    if ((now - _lastScanMs) < FP_SCAN_INTERVAL_MS) return result;
-    _lastScanMs = now;
-
-    uint8_t p = _finger.getImage();
-    if (p == FINGERPRINT_NOFINGER) {
-        return result;
-    }
+    uint8_t p = finger.getImage();
+    if (p == FINGERPRINT_NOFINGER) return kq;
     if (p != FINGERPRINT_OK) {
-        result.status = FingerScanStatus::ERROR;
-        return result;
+        kq.tt = VT_LOI;
+        choNhaTay = true;
+        lastKetQua = now;
+        return kq;
     }
 
-    p = _finger.image2Tz();
+    p = finger.image2Tz();
     if (p != FINGERPRINT_OK) {
-        result.status = FingerScanStatus::NOT_FOUND;
-        _waitFingerRelease = true;
-        _lastResultMs = now;
-        return result;
+        kq.tt = VT_SAI;
+        choNhaTay = true;
+        lastKetQua = now;
+        return kq;
     }
 
-    p = _finger.fingerSearch();
+    p = finger.fingerSearch();
     if (p == FINGERPRINT_OK) {
-        result.status = FingerScanStatus::MATCH;
-        result.id = _finger.fingerID;
-        result.confidence = _finger.confidence;
-        result.name = getUserName(result.id);
-        _waitFingerRelease = true;
-        _lastResultMs = now;
-        return result;
+        kq.tt = VT_DUNG;
+        kq.id = finger.fingerID;
+        kq.diem = finger.confidence;
+        kq.ten = layTen(kq.id);
+        choNhaTay = true;
+        lastKetQua = now;
+        return kq;
     }
 
     if (p == FINGERPRINT_NOTFOUND) {
-        result.status = FingerScanStatus::NOT_FOUND;
-        _waitFingerRelease = true;
-        _lastResultMs = now;
-        return result;
+        kq.tt = VT_SAI;
+        choNhaTay = true;
+        lastKetQua = now;
+        return kq;
     }
 
-    result.status = FingerScanStatus::ERROR;
-    return result;
+    kq.tt = VT_LOI;
+    choNhaTay = true;
+    lastKetQua = now;
+    return kq;
 }
 
-void FingerprintManager::emitEnroll(const char* step, const char* message) {
-    Serial.printf("[ENROLL] step=%s id=%u name=%s msg=%s\n",
-                  step, _enrollId, _enrollName.c_str(), message);
-    if (_enrollCallback) {
-        _enrollCallback(step, _enrollId, _enrollName.c_str(), message);
-    }
+void FingerprintManager::baoBuoc(const char* tenBuoc, const char* tb) {
+    Serial.printf("Them VT: %s id=%u %s\n", tenBuoc, idThem, tb);
+    if (cbThem) cbThem(tenBuoc, idThem, tenThem.c_str(), tb);
 }
 
-bool FingerprintManager::startEnroll(uint16_t id, const String& name) {
-    if (!_ready) {
-        _enrollId = id;
-        _enrollName = name;
-        emitEnroll("ERROR", "Cam bien AS608 chua san sang");
+bool FingerprintManager::batDauThem(uint16_t id, const String& ten) {
+    if (!ok) {
+        idThem = id;
+        tenThem = ten;
+        baoBuoc("ERROR", "AS608 chua san sang");
         return false;
     }
-    if (id < 1 || id > MAX_FINGER_ID) {
-        _enrollId = id;
-        _enrollName = name;
-        emitEnroll("ERROR", "ID khong hop le (1-127)");
+    if (id < 1 || id > MAX_ID) {
+        idThem = id;
+        tenThem = ten;
+        baoBuoc("ERROR", "ID khong hop le (1-127)");
         return false;
     }
-    if (isEnrolling()) {
-        emitEnroll("ERROR", "Dang trong qua trinh them van tay khac");
+    if (dangThem()) {
+        baoBuoc("ERROR", "Dang them van tay khac");
         return false;
     }
 
-    _enrollId = id;
-    _enrollName = name;
-    _enrollName.trim();
-    if (_enrollName.length() == 0) {
-        _enrollName = "User " + String(id);
-    }
-    _enrollState = EnrollState::WAIT_FINGER_1;
-    _enrollStepStartMs = millis();
+    idThem = id;
+    tenThem = ten;
+    tenThem.trim();
+    if (tenThem.length() == 0) tenThem = "User " + String(id);
+    buoc = THEM_LAN_1;
+    lucBatBuoc = millis();
 
-    emitEnroll("PLACE_1", "Dat ngon tay lan 1 len cam bien");
+    baoBuoc("PLACE_1", "Dat ngon tay lan 1");
     return true;
 }
 
-void FingerprintManager::cancelEnroll(const char* reason) {
-    if (_enrollState == EnrollState::IDLE) return;
-    _enrollState = EnrollState::IDLE;
-    emitEnroll("ERROR", reason);
+void FingerprintManager::huyThem(const char* lyDo) {
+    if (buoc == THEM_NGHI) return;
+    buoc = THEM_NGHI;
+    baoBuoc("ERROR", lyDo);
 }
 
-void FingerprintManager::updateEnroll() {
-    if (_enrollState == EnrollState::IDLE) return;
+void FingerprintManager::capNhatThem() {
+    if (buoc == THEM_NGHI) return;
 
     uint32_t now = millis();
-    if ((now - _enrollStepStartMs) >= ENROLL_TIMEOUT_MS) {
-        _enrollState = EnrollState::IDLE;
-        emitEnroll("TIMEOUT", "Het thoi gian cho, hay thu lai");
+    if ((now - lucBatBuoc) >= ENROLL_CHO_MS) {
+        buoc = THEM_NGHI;
+        baoBuoc("TIMEOUT", "Het gio cho, thu lai");
         return;
     }
 
-    // Giam tai UART
-    if ((now - _lastScanMs) < 100) return;
-    _lastScanMs = now;
+    if ((now - lastScan) < 100) return;
+    lastScan = now;
 
-    switch (_enrollState) {
-        case EnrollState::WAIT_FINGER_1: {
-            uint8_t p = _finger.getImage();
-            if (p != FINGERPRINT_OK) return;
-
-            p = _finger.image2Tz(1);
-            if (p != FINGERPRINT_OK) {
-                emitEnroll("PLACE_1", "Anh mo, vui long dat lai ngon tay");
-                return;
-            }
-            _enrollState = EnrollState::WAIT_REMOVE;
-            _enrollStepStartMs = now;
-            emitEnroll("REMOVE", "Da nhan lan 1. Hay nhac ngon tay ra");
-            break;
+    if (buoc == THEM_LAN_1) {
+        if (finger.getImage() != FINGERPRINT_OK) return;
+        if (finger.image2Tz(1) != FINGERPRINT_OK) {
+            baoBuoc("PLACE_1", "Anh mo, dat lai ngon tay");
+            return;
+        }
+        buoc = THEM_NHA_TAY;
+        lucBatBuoc = now;
+        baoBuoc("REMOVE", "Nhac ngon tay ra");
+    } else if (buoc == THEM_NHA_TAY) {
+        if (finger.getImage() == FINGERPRINT_NOFINGER) {
+            buoc = THEM_LAN_2;
+            lucBatBuoc = now;
+            baoBuoc("PLACE_2", "Dat lai ngon tay lan 2");
+        }
+    } else if (buoc == THEM_LAN_2) {
+        if (finger.getImage() != FINGERPRINT_OK) return;
+        if (finger.image2Tz(2) != FINGERPRINT_OK) {
+            baoBuoc("PLACE_2", "Anh mo, dat lai lan 2");
+            return;
+        }
+        if (finger.createModel() != FINGERPRINT_OK) {
+            buoc = THEM_NGHI;
+            baoBuoc("ERROR", "2 lan quet khong khop");
+            return;
+        }
+        if (finger.storeModel(idThem) != FINGERPRINT_OK) {
+            buoc = THEM_NGHI;
+            baoBuoc("ERROR", "Loi luu vao AS608");
+            return;
         }
 
-        case EnrollState::WAIT_REMOVE: {
-            uint8_t p = _finger.getImage();
-            if (p == FINGERPRINT_NOFINGER) {
-                _enrollState = EnrollState::WAIT_FINGER_2;
-                _enrollStepStartMs = now;
-                emitEnroll("PLACE_2", "Dat lai cung ngon tay lan 2");
-            }
-            break;
-        }
-
-        case EnrollState::WAIT_FINGER_2: {
-            uint8_t p = _finger.getImage();
-            if (p != FINGERPRINT_OK) return;
-
-            p = _finger.image2Tz(2);
-            if (p != FINGERPRINT_OK) {
-                emitEnroll("PLACE_2", "Anh mo, vui long dat lai lan 2");
-                return;
-            }
-
-            p = _finger.createModel();
-            if (p != FINGERPRINT_OK) {
-                _enrollState = EnrollState::IDLE;
-                emitEnroll("ERROR", "Hai lan quet khong khop nhau");
-                return;
-            }
-
-            p = _finger.storeModel(_enrollId);
-            if (p != FINGERPRINT_OK) {
-                _enrollState = EnrollState::IDLE;
-                emitEnroll("ERROR", "Khong luu duoc mau van tay vao AS608");
-                return;
-            }
-
-            saveUserName(_enrollId, _enrollName);
-            refreshCountCache();
-            _enrollState = EnrollState::IDLE;
-            _waitFingerRelease = true;
-            _lastResultMs = now;
-            emitEnroll("SUCCESS", "Them van tay thanh cong!");
-            break;
-        }
-
-        default:
-            _enrollState = EnrollState::IDLE;
-            break;
+        luuTen(idThem, tenThem);
+        demLai();
+        buoc = THEM_NGHI;
+        choNhaTay = true;
+        lastKetQua = now;
+        baoBuoc("SUCCESS", "Them thanh cong");
     }
 }
 
-bool FingerprintManager::deleteFinger(uint16_t id) {
-    if (id < 1 || id > MAX_FINGER_ID) return false;
-    bool ok = true;
-    if (_ready) {
-        uint8_t p = _finger.deleteModel(id);
-        ok = (p == FINGERPRINT_OK);
+bool FingerprintManager::xoa(uint16_t id) {
+    if (id < 1 || id > MAX_ID) return false;
+    bool done = true;
+    if (ok) done = (finger.deleteModel(id) == FINGERPRINT_OK);
+    if (done) {
+        xoaTen(id);
+        demLai();
     }
-    if (ok) {
-        removeUserName(id);
-        refreshCountCache();
-    }
-    return ok;
+    return done;
 }
 
-bool FingerprintManager::emptyDatabase() {
-    bool ok = true;
-    if (_ready) {
-        ok = (_finger.emptyDatabase() == FINGERPRINT_OK);
+bool FingerprintManager::doiTen(uint16_t id, const String& tenMoi) {
+    if (id < 1 || id > MAX_ID) return false;
+    String sach = tenMoi;
+    sach.trim();
+    if (sach.length() == 0) return false;
+    luuTen(id, sach);
+    return true;
+}
+
+bool FingerprintManager::doiId(uint16_t idCu, uint16_t idMoi, const String& tenMoi, String& loi) {
+    if (!ok) {
+        loi = "AS608 chua san sang";
+        return false;
     }
-    if (ok) {
-        clearAllUserNames();
-        _cachedCount = 0;
+    if (idCu < 1 || idCu > MAX_ID || idMoi < 1 || idMoi > MAX_ID) {
+        loi = "ID khong hop le (1-127)";
+        return false;
     }
-    return ok;
+
+    String sach = tenMoi;
+    sach.trim();
+
+    if (idCu == idMoi) {
+        if (sach.length() > 0) {
+            luuTen(idCu, sach);
+            return true;
+        }
+        loi = "ID moi phai khac ID cu";
+        return false;
+    }
+
+    if (finger.loadModel(idMoi) == FINGERPRINT_OK) {
+        loi = "ID moi da ton tai";
+        return false;
+    }
+
+    if (finger.loadModel(idCu) != FINGERPRINT_OK) {
+        loi = "Khong tim thay ID cu";
+        return false;
+    }
+
+    if (finger.storeModel(idMoi) != FINGERPRINT_OK) {
+        loi = "Khong luu sang ID moi duoc";
+        return false;
+    }
+
+    String tenCuoi = sach;
+    if (tenCuoi.length() == 0) {
+        String cu = layTen(idCu);
+        tenCuoi = (cu == ("User " + String(idCu))) ? ("User " + String(idMoi)) : cu;
+    }
+
+    uint8_t kqXoa = finger.deleteModel(idCu);
+    if (kqXoa != FINGERPRINT_OK) kqXoa = finger.deleteModel(idCu);
+
+    luuTen(idMoi, tenCuoi);
+    if (kqXoa == FINGERPRINT_OK) {
+        xoaTen(idCu);
+        demLai();
+        return true;
+    }
+
+    demLai();
+    loi = "Da doi nhung chua xoa duoc ID cu";
+    return false;
+}
+
+bool FingerprintManager::xoaTatCa() {
+    bool done = true;
+    if (ok) done = (finger.emptyDatabase() == FINGERPRINT_OK);
+    if (done) {
+        xoaHetTen();
+        soLuong = 0;
+    }
+    return done;
 }

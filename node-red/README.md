@@ -1,45 +1,39 @@
-# Hướng dẫn chạy Node-RED Dashboard cho Khóa Vân Tay IoT
+# Hướng dẫn chạy Node-RED cho Khóa cửa vân tay
 
 ## 1. Yêu cầu
-- Đã cài **Node-RED** và package **`node-red-dashboard`** (`~3.6.6`).
-- Nếu chưa cài `node-red-dashboard`:
-  ```powershell
-  cd $env:USERPROFILE\.node-red
-  npm install node-red-dashboard
-  ```
+Đã cài **Node-RED**, **`node-red-dashboard`** và **`node-red-node-email`**:
+```powershell
+npm install --prefix $env:USERPROFILE\.node-red node-red-dashboard node-red-node-email
+```
 
-## 2. Khởi chạy Node-RED
-File flow đã được sao chép sẵn vào `C:\Users\Acer\.node-red\flows.json`. Bạn chỉ cần chạy:
+## 2. Chạy Node-RED
+File flow đã được đồng bộ sẵn vào `C:\Users\Acer\.node-red\flows.json`. Chạy:
 ```powershell
 node-red
 ```
-Sau đó mở trình duyệt:
-- **Trình thiết kế Flow**: http://localhost:1880
-- **Giao diện Dashboard điều khiển**: http://localhost:1880/ui
+- **Giao diện điều khiển**: http://localhost:1880/ui
+- **Trình chỉnh sửa Flow (cấu hình Gmail)**: http://localhost:1880
 
-*(Nếu muốn Import thủ công vào máy khác: mở http://localhost:1880 → Menu `☰` → `Import` → chọn file `node-red/flows.json` → nhấn `Deploy`.)*
+## 3. Các khu vực trên giao diện (3 khung gọn, nền sáng)
+1. **Điều khiển**: dòng tóm tắt trạng thái ESP32 / cửa / người mở gần nhất / số lần sai liên tiếp; 4 nút `Mở cửa`, `Đóng cửa`, `Tắt còi`, `Đồng bộ`; form `Đổi mã PIN`.
+2. **Quản lý vân tay**: thêm vân tay theo ID + tên (có trạng thái quét), đổi tên theo ID, xóa theo ID hoặc bấm `Xóa` trên từng dòng, `Xóa tất cả` (có hộp thoại xác nhận).
+3. **Nhật ký ra vào**: bảng lưu bền vững 200 sự kiện gần nhất vào `access_logs.json` và ghi nối dài hạn vào `access_logs.csv` (mở trực tiếp bằng Excel). Nút `Xóa bảng` chỉ xóa bảng hiển thị và file JSON, không xóa file CSV.
 
-## 3. Các chức năng trên Dashboard
-1. **Trạng thái hệ thống**: ESP32 Online/Offline (LWT), trạng thái khóa (ĐÃ KHÓA / ĐÃ MỞ), cảm biến từ MC38, cảnh báo an ninh, tín hiệu WiFi RSSI, số mẫu vân tay đã lưu.
-2. **Điều khiển từ xa**: Mở khóa, Khóa ngay, Tắt còi báo động, Đồng bộ trạng thái, Đổi mật khẩu PIN (4–8 chữ số).
-3. **Quản lý vân tay**: Thêm vân tay mới theo ID (1–127) + Tên thành viên (hiển thị tiến trình realtime `PLACE_1 → REMOVE → PLACE_2 → SUCCESS`), xóa vân tay theo ID, xóa tất cả, xem bảng danh sách thành viên.
-4. **Cảnh báo Telegram & File Log**: Nhập `Bot Token` và `Chat ID` ngay trên Dashboard, gửi tin nhắn thử nghiệm. Tự động gửi cảnh báo về điện thoại khi có `FORCED_ENTRY` (cạy cửa), `AUTH_LOCKOUT` (sai 5 lần), hoặc `DOOR_LEFT_OPEN` (cửa mở quá 30s).
-5. **Lịch sử ra vào & Cảnh báo**: Bảng hiển thị 50 sự kiện gần nhất theo giờ Việt Nam (`Asia/Ho_Chi_Minh`) + popup Toast góc trên phải.
+## 4. Cấu hình gửi Email qua Gmail SMTP
+Hệ thống **chỉ gửi email** trong 4 trường hợp:
+- **Thêm vân tay mới** (`ENROLL`)
+- **Xóa vân tay** (`DELETE`)
+- **Mở khóa không đúng** (`AUTH_FAIL`)
+- **Mở sai nhiều lần liên tiếp / tạm khóa 30s** (`AUTH_LOCKOUT`)
 
-## 4. Lưu lịch sử ra vào bền vững (CSV & JSON)
-Node-RED tự động tạo thư mục `C:\Users\Acer\.node-red\khoa-van-tay-logs\` và lưu:
-- **`access_logs.json`**: tối đa 200 sự kiện gần nhất — **tự động khôi phục lại bảng Dashboard** mỗi khi khởi động/Deploy lại Node-RED.
-- **`access_logs.csv`**: ghi nối dài hạn có **UTF-8 BOM** để mở trực tiếp bằng Microsoft Excel không lỗi tiếng Việt. Nút *Xóa lịch sử hiển thị* chỉ làm trống bảng và file JSON, **không xóa file CSV**.
-- **`telegram_config.json`**: lưu cục bộ `Bot Token` và `Chat ID` (nằm ngoài repo Git nên không bao giờ bị lộ khi push GitHub).
+Cách bật Gmail:
+1. Mở tài khoản Google → **Bảo mật** → bật **Xác minh 2 bước** → vào **Mật khẩu ứng dụng (App Passwords)** → tạo mật khẩu 16 ký tự (chọn tên bất kỳ, ví dụ `Node-RED`).
+2. Mở http://localhost:1880 → nhấp đúp vào node **`Gửi Email (nhấp đúp điền Gmail)`**:
+   - **To**: email người nhận thông báo.
+   - **Server**: `smtp.gmail.com`, **Port**: `465`, tick **Use secure connection**.
+   - **Userid**: địa chỉ Gmail gửi.
+   - **Password**: mật khẩu ứng dụng 16 ký tự (không phải mật khẩu Gmail thường).
+3. Nhấn **Done** → **Deploy**.
 
-## 5. Hướng dẫn cấu hình Telegram Bot
-1. Mở Telegram → tìm **`@BotFather`** → gửi `/newbot` → đặt tên bot → nhận **`Bot Token`**.
-2. Mở cuộc trò chuyện với bot vừa tạo và bấm **Start** (hoặc gửi `/start`).
-3. Tìm **`@userinfobot`** trên Telegram → gửi `/start` → copy số **`Id`** (`Chat ID`).
-4. Mở Dashboard `http://localhost:1880/ui` → mục **Cảnh báo Telegram & File Log** → dán `Bot Token` và `Chat ID` → nhấn **Lưu cấu hình** → nhấn **Gửi tin nhắn thử Telegram**.
-
-## 6. Đổi MQTT Broker (tùy chọn)
-Mặc định flow và firmware cùng dùng broker công cộng miễn phí `broker.emqx.io:1883` với tiền tố topic `trntai05/khoavantay`.
-Nếu chuyển sang **HiveMQ Cloud** hoặc **Mosquitto local**:
-1. Sửa `MQTT_SERVER`, `MQTT_PORT`, `MQTT_USER`, `MQTT_PASS` trong `include/secrets.h` của ESP32.
-2. Nhấp đúp node `EMQX Public Broker` trong Node-RED để cập nhật Server / Port / TLS / Username / Password → nhấn **Deploy**.
+## 5. Đổi MQTT Broker (tùy chọn)
+Mặc định dùng `broker.emqx.io:1883` với prefix `trntai05/khoavantay`. Nếu đổi sang HiveMQ Cloud hoặc Mosquitto local, sửa cả `include/secrets.h` lẫn node `EMQX Broker` trong Node-RED.

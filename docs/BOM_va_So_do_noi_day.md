@@ -47,17 +47,20 @@
 | **Servo SG90** | Dây tín hiệu (Cam/Vàng) | **GPIO 18** | **`5V` ngoài** | **Chung GND** với ESP32 + tụ 470µF |
 | | Dây nguồn (Đỏ) / Đất (Nâu) | `+5V` / `GND` | | |
 | **Cảm biến từ MC38** | Dây 1 / Dây 2 | **GPIO 19** / `GND` | Không cần | `INPUT_PULLUP`: LOW=Đóng, HIGH=Mở |
-| **Còi Buzzer** | Qua R 1kΩ → Base NPN (S8050) | **GPIO 23** | `3.3V` hoặc `5V` | Cực E→GND, C→âm buzzer, dương buzzer→+V |
+| **Còi Buzzer** | Cực (+) qua **R 150–220Ω** *(bỏ NPN)* | **GPIO 23** | Từ GPIO | Cực (−) nối `GND` *(module 3 chân: `VCC→3V3, GND→GND, I/O→GPIO 23`)* |
 | **LED Xanh (Mở/OK)** | Anode (+) qua R 220–330Ω | **GPIO 4** | Từ GPIO | Cathode (−) nối GND |
 | **LED Đỏ (Khóa/Lỗi)** | Anode (+) qua R 220–330Ω | **GPIO 2** | Từ GPIO | Cathode (−) nối GND (trùng LED onboard) |
 
-### Lưu ý thứ tự dây AS608 (kiểm tra trước khi cấp nguồn!)
-Cảm biến vân tay quang học **AS608** thường đi kèm cáp 4–8 dây. 4 dây bắt buộc cần đấu là:
-1. `V+` (`VCC`) — nối vào **3.3V** (tuyệt đối kiểm tra nhãn chân, một số lô có màu dây khác nhau)
-2. `GND` — nối vào **GND** chung với ESP32
-3. `TX` — nối vào **GPIO 16 (RX2)** của ESP32
-4. `RX` — nối vào **GPIO 17 (TX2)** của ESP32
-5. *(Tùy chọn)* `WAK` / `TCH` — chỉ đấu vào **GPIO 5** nếu module AS608 của bạn có chân này và bạn đặt `FP_USE_TOUCH_PIN = true` trong `include/config.h`.
+### Lưu ý thứ tự dây AS608 bản 8 chân (kiểm tra chữ in sát giắc trắng trên PCB!)
+Cảm biến vân tay quang học **AS608 bản 8 chân** chỉ cần đấu **4 chân đầu (1–4)** là hoạt động, các chân **5–8 bỏ trống & bọc băng keo cách điện**:
+1. `V+` (`VCC`) — nối vào **`3V3`** (3.3V đồng bộ mức logic ESP32)
+2. `TX` — nối vào **`GPIO 16 (RX2)`** của ESP32 *(đấu chéo)*
+3. `RX` — nối vào **`GPIO 17 (TX2)`** của ESP32 *(đấu chéo)*
+4. `GND` — nối vào **`GND`** chung với ESP32
+5. `WAK` / `TCH` — **bỏ trống** *(tùy chọn nối `GPIO 5` nếu bật `FP_USE_TOUCH_PIN = true` trong `include/config.h`)*
+6. `VA` — **bỏ trống** *(nguồn USB 5V nội bộ)*
+7. `D+` — **bỏ trống** *(USB Data +)*
+8. `D−` — **bỏ trống** *(USB Data −)*
 
 > ⚠️ **Cảnh báo kỹ thuật quan trọng:**
 > 1. **Nên cấp nguồn 3.3V cho AS608** để an toàn cho mọi phiên bản module và tương thích trực tiếp mức logic UART 3.3V của ESP32.

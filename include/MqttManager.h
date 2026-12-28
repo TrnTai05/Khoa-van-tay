@@ -6,7 +6,7 @@
 #include <ArduinoJson.h>
 #include "config.h"
 
-using CommandCallback = void (*)(const JsonDocument& doc);
+typedef void (*LenhCallback)(const JsonDocument& doc);
 
 class MqttManager {
 public:
@@ -14,34 +14,32 @@ public:
     void begin();
     void loop();
 
-    void setCommandCallback(CommandCallback cb) { _commandCallback = cb; }
+    void datCallback(LenhCallback cb) { cbLenh = cb; }
 
-    bool isWifiConnected() const { return WiFi.status() == WL_CONNECTED; }
-    bool isMqttConnected() { return _mqtt.connected(); }
-    int32_t getRssi() const { return WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0; }
+    bool wifiOk() const { return WiFi.status() == WL_CONNECTED; }
+    bool mqttOk() { return client.connected(); }
+    int32_t layRssi() const { return WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0; }
 
-    bool publishStatus(bool locked, bool doorOpen, bool alarm, bool lockout,
-                       uint16_t fingerCount, bool fpReady);
-    bool publishEvent(const char* eventType, const char* method,
-                      int32_t userId, const char* userName, const char* message);
-    bool publishAlert(const char* alertType, const char* severity, const char* message);
-    bool publishEnrollStatus(const char* step, uint16_t id, const char* name, const char* message);
-    bool publishUsers(const JsonDocument& usersDoc);
+    bool guiTrangThai(bool khoa, bool cuaMo, bool baoDong, bool tamKhoa, uint16_t soVt, bool fpOk);
+    bool guiSuKien(const char* loai, const char* cach, int32_t id, const char* ten, const char* tb);
+    bool guiCanhBao(const char* loai, const char* muc, const char* tb);
+    bool guiTrangThaiThem(const char* buoc, uint16_t id, const char* ten, const char* tb);
+    bool guiDsUser(const JsonDocument& doc);
 
 private:
-    WiFiClient _wifiClient;
-    PubSubClient _mqtt;
-    CommandCallback _commandCallback = nullptr;
+    WiFiClient net;
+    PubSubClient client;
+    LenhCallback cbLenh = nullptr;
 
-    uint32_t _lastWifiAttemptMs = 0;
-    uint32_t _lastMqttAttemptMs = 0;
-    bool _justConnected = false;
+    uint32_t lastWifi = 0;
+    uint32_t lastMqtt = 0;
+    bool vuaKetNoi = false;
 
-    static MqttManager* s_instance;
-    static void mqttCallbackTrampoline(char* topic, byte* payload, unsigned int length);
-    void handleMessage(char* topic, byte* payload, unsigned int length);
+    static MqttManager* inst;
+    static void onMsg(char* topic, byte* payload, unsigned int len);
+    void xuLyTin(char* topic, byte* payload, unsigned int len);
 
-    void ensureWifi();
-    void ensureMqtt();
-    bool publishJson(const char* topic, const JsonDocument& doc, bool retained = false);
+    void ketNoiWifi();
+    void ketNoiMqtt();
+    bool guiJson(const char* topic, const JsonDocument& doc, bool retain = false);
 };

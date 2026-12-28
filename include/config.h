@@ -3,87 +3,72 @@
 #include <Arduino.h>
 #include "secrets.h"
 
-// =============================================================================
-// PHAN BO CHAN ESP32 DOIT DEVKIT V1 (30-PIN) - KHONG XUNG DOT
-// =============================================================================
+#define SDA_PIN 21
+#define SCL_PIN 22
+#define OLED_ADDR 0x3C
+#define OLED_W 128
+#define OLED_H 64
 
-// OLED 1.3" SH1106 (I2C, 3.3V)
-constexpr uint8_t PIN_OLED_SDA       = 21;
-constexpr uint8_t PIN_OLED_SCL       = 22;
-constexpr uint8_t OLED_I2C_ADDR      = 0x3C;
-constexpr uint8_t OLED_WIDTH         = 128;
-constexpr uint8_t OLED_HEIGHT        = 64;
+#define FP_RX 16
+#define FP_TX 17
+#define FP_TOUCH_PIN 5
+#define DUNG_CHAN_TOUCH false
+#define TOUCH_ACTIVE HIGH
+#define FP_BAUD 57600
+#define MAX_ID 127
+#define FP_COOLDOWN_MS 1200
+#define FP_SCAN_MS 150
 
-// Cam bien van tay quang hoc AS608 (UART2, 3.3V TTL, 57600 bps)
-constexpr uint8_t  PIN_FP_RX                 = 16;     // Noi voi chan TX cua AS608
-constexpr uint8_t  PIN_FP_TX                 = 17;     // Noi voi chan RX cua AS608
-constexpr uint8_t  PIN_FP_TOUCH              = 5;      // Tuy chon: noi voi chan WAK/TCH neu co
-constexpr bool     FP_USE_TOUCH_PIN          = false;  // Mac dinh tat (AS608 thuong dau 4 day UART)
-constexpr uint8_t  FP_TOUCH_ACTIVE_LEVEL     = HIGH;   // Muc tin hieu khi co ngon tay cham
-constexpr uint32_t FP_BAUD_RATE              = 57600;
-constexpr uint16_t MAX_FINGER_ID             = 127;
-constexpr uint32_t FP_POST_SCAN_COOLDOWN_MS  = 1200;   // Chong lap sau khi MATCH / NOT_FOUND
+#define KP_ROWS 4
+#define KP_COLS 3
+#define KP_R1 13
+#define KP_R2 14
+#define KP_R3 27
+#define KP_R4 26
+#define KP_C1 25
+#define KP_C2 33
+#define KP_C3 32
 
-// Ban phim ma tran 4x3 (Tranh GPIO 12 strapping pin)
-constexpr byte KEYPAD_ROWS           = 4;
-constexpr byte KEYPAD_COLS           = 3;
-constexpr uint8_t PIN_KP_R1          = 13;
-constexpr uint8_t PIN_KP_R2          = 14;
-constexpr uint8_t PIN_KP_R3          = 27;
-constexpr uint8_t PIN_KP_R4          = 26;
-constexpr uint8_t PIN_KP_C1          = 25;
-constexpr uint8_t PIN_KP_C2          = 33;
-constexpr uint8_t PIN_KP_C3          = 32;
+#define SERVO_PIN 18
+#define SERVO_GAN_CUA true
+#define GOC_KHOA 90
+#define GOC_MO 0
+#define SERVO_TIME_MS 1000
+#define SERVO_GRACE_MS 1500
 
-// Dong co Servo SG90 (PWM, nguon 5V rieng + chung GND voi ESP32)
-constexpr uint8_t  PIN_SERVO          = 18;
-constexpr int      SERVO_LOCK_ANGLE   = 0;
-constexpr int      SERVO_UNLOCK_ANGLE = 90;
-constexpr uint32_t SERVO_MOVE_TIME_MS = 700;  // Tu ngat PWM sau 700ms de tranh re/nong
+#define DOOR_PIN 19
+#define CUA_MO_LEVEL HIGH
+#define DEBOUNCE_MS 80
 
-// Cam bien tu cua MC38 (INPUT_PULLUP: LOW = Cua dong, HIGH = Cua mo)
-constexpr uint8_t PIN_DOOR_SENSOR    = 19;
-constexpr uint32_t DOOR_DEBOUNCE_MS  = 80;
+#define BUZZER_PIN 23
+#define LED_XANH 4
+#define LED_DO 2
 
-// Coi Buzzer (qua transistor NPN S8050/BC547 + dien tro 1k hoac module active buzzer)
-constexpr uint8_t PIN_BUZZER         = 23;
+#define AUTO_LOCK_MS 8000
+#define AUTO_LOCK_DONG_MS 2000
+#define CHAO_MS 2200
+#define MENU_CHO_MS 15000
+#define MO_QUA_LAU_MS 20000
+#define LOCKOUT_MS 30000
+#define MAX_SAI 5
+#define ENROLL_CHO_MS 30000
+#define GUI_STATUS_MS 15000
+#define WIFI_RETRY_MS 10000
+#define MQTT_RETRY_MS 5000
 
-// Den LED trang thai (noi tiep dien tro 220-330 ohm ve GND)
-constexpr uint8_t PIN_LED_GREEN      = 4;   // Mo khoa / Hop le
-constexpr uint8_t PIN_LED_RED        = 2;   // Khoa / Canh bao (trung LED onboard ESP32)
+#define PIN_MIN 4
+#define PIN_MAX 8
+#define WDT_SEC 15
 
-// =============================================================================
-// HANG SO THOI GIAN, BAO MAT, WATCHDOG & NTP
-// =============================================================================
-constexpr uint32_t AUTO_LOCK_AFTER_UNLOCK_MS  = 8000;   // Tu khoa sau 8s neu khong mo cua
-constexpr uint32_t AUTO_LOCK_AFTER_CLOSE_MS   = 2000;   // Tu khoa sau 2s ke tu khi dong cua
-constexpr uint32_t DOOR_OPEN_ALARM_MS         = 30000;  // Canh bao neu cua mo qua 30s
-constexpr uint32_t LOCKOUT_DURATION_MS        = 30000;  // Khoa tam 30s khi sai qua nhieu
-constexpr uint8_t  MAX_FAILED_ATTEMPTS        = 5;      // So lan thu sai toi da
-constexpr uint32_t ENROLL_TIMEOUT_MS          = 30000;  // Timeout moi buoc enroll
-constexpr uint32_t STATUS_PUBLISH_INTERVAL_MS = 15000;  // Gui trang thai dinh ky 15s
-constexpr uint32_t WIFI_RETRY_INTERVAL_MS     = 10000;
-constexpr uint32_t MQTT_RETRY_INTERVAL_MS     = 5000;
-constexpr uint32_t FP_SCAN_INTERVAL_MS        = 150;    // Chu ky quet phu hop LED quang hoc AS608
-constexpr uint8_t  PIN_MIN_LENGTH             = 4;
-constexpr uint8_t  PIN_MAX_LENGTH             = 8;
+#define NTP_OFFSET (7 * 3600)
+#define NTP_DST 0
+#define NTP_1 "pool.ntp.org"
+#define NTP_2 "time.nist.gov"
+#define NTP_3 "time.google.com"
 
-// Watchdog (tu reset neu treo)
-constexpr uint32_t WDT_TIMEOUT_SEC            = 15;
-
-// Dong ho thuc NTP (mui gio Viet Nam UTC+7)
-constexpr long     NTP_GMT_OFFSET_SEC         = 7 * 3600;
-constexpr int      NTP_DAYLIGHT_OFFSET_SEC    = 0;
-#define NTP_SERVER_1  "pool.ntp.org"
-#define NTP_SERVER_2  "time.nist.gov"
-#define NTP_SERVER_3  "time.google.com"
-
-// =============================================================================
-// MQTT TOPICS (GHEP TU MQTT_TOPIC_PREFIX)
-// =============================================================================
-#define TOPIC_STATUS         MQTT_TOPIC_PREFIX "/status"
-#define TOPIC_EVENTS         MQTT_TOPIC_PREFIX "/events"
-#define TOPIC_ALERT          MQTT_TOPIC_PREFIX "/alert"
-#define TOPIC_ENROLL_STATUS  MQTT_TOPIC_PREFIX "/enroll_status"
-#define TOPIC_USERS          MQTT_TOPIC_PREFIX "/users"
-#define TOPIC_COMMAND        MQTT_TOPIC_PREFIX "/command"
+#define TOPIC_STATUS MQTT_TOPIC_PREFIX "/status"
+#define TOPIC_EVENTS MQTT_TOPIC_PREFIX "/events"
+#define TOPIC_ALERT MQTT_TOPIC_PREFIX "/alert"
+#define TOPIC_ENROLL_STATUS MQTT_TOPIC_PREFIX "/enroll_status"
+#define TOPIC_USERS MQTT_TOPIC_PREFIX "/users"
+#define TOPIC_COMMAND MQTT_TOPIC_PREFIX "/command"

@@ -104,7 +104,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 - `include/secrets.h`: Cấu hình WiFi, MQTT Broker, mật khẩu PIN mặc định (`123456`).
 - `include/config.h`: Định nghĩa chân GPIO, góc Servo, hằng số thời gian & bảo mật, MQTT topics.
 - `DisplayManager`: Điều khiển OLED 1.3" **SH1106** (I2C 400kHz, **dirty-flag** chống vẽ thừa, hiển thị **đồng hồ thực NTP UTC+7**, trạng thái WiFi/MQTT/FP, KHÓA/MỞ, Cửa Đóng/Mở, nhập PIN ẩn `*`, tiến trình thêm vân tay, cảnh báo/lockout).
-- `DoorHardware`: Servo SG90 (**tự ngắt PWM sau 700ms** chống rè/nóng), debounce cảm biến MC38 (80ms), LED & Buzzer non-blocking.
+- `DoorHardware`: Servo SG90 (tự ngắt PWM sau `1000ms` chống rè/nóng), debounce cảm biến MC38 (`80ms`), LED & Buzzer non-blocking.
 - `FingerprintManager`: Giao tiếp **AS608** (UART2 57600 bps, bỏ lệnh `LEDcontrol` của dòng R503/R558S), chống quét lặp khi giữ ngón tay, tùy chọn chân `WAK/TCH` (`GPIO 5`, mặc định tắt cho mạch 4 dây), **state-machine Enroll** qua MQTT, cache số lượng mẫu, lưu tên thành viên trong `Preferences` (NVS).
 - `MqttManager`: Tự động kết nối lại WiFi/MQTT (`_wifiClient.setTimeout(2)`, vẫn mở khóa offline bình thường), `setBufferSize(2048)`, LWT `{"online":false}`.
 - **Độ ổn định & bảo vệ**: Task Watchdog (`esp_task_wdt`, 15s) tự khởi động lại nếu treo; tách riêng báo động `DOOR_LEFT_OPEN` (tự tắt khi đóng cửa) và `FORCED_ENTRY` (giữ báo động cho đến khi xác thực/tắt từ xa).
@@ -112,20 +112,44 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
   - Tự động chốt cửa sau `2s` khi đóng cửa (hoặc `8s` nếu mở khóa mà không mở cửa).
   - Phím tắt `0#` trên bàn phím khi cửa đang mở để khóa ngay.
   - Báo động `FORCED_ENTRY` khi cửa bị mở lúc đang ở trạng thái KHÓA.
-  - Cảnh báo `DOOR_LEFT_OPEN` khi cửa mở liên tục quá `30s`.
+  - Cảnh báo `DOOR_LEFT_OPEN` khi cửa mở liên tục quá `20s`.
   - Tạm khóa `30s` (`AUTH_LOCKOUT`) khi xác thực sai `5` lần liên tiếp.
 
 ## 9. Giao thức MQTT & Node-RED Dashboard
 
 - Tài liệu chi tiết topic & JSON payload: [docs/MQTT_Protocol.md](docs/MQTT_Protocol.md)
-- Node-RED flow & hướng dẫn: [node-red/flows.json](node-red/flows.json) và [node-red/README.md](node-red/README.md) (tích hợp **cảnh báo Telegram Bot** và **lưu lịch sử bền vững CSV/JSON** không mất khi tắt/mở máy).
+- Node-RED flow & hướng dẫn: [node-red/flows.json](node-red/flows.json) và [node-red/README.md](node-red/README.md) (tích hợp **gửi Email Gmail** khi thêm/xóa vân tay hoặc mở sai, và **lưu lịch sử bền vững CSV/JSON** không mất khi tắt/mở máy).
 - Broker mặc định: `broker.emqx.io:1883` với tiền tố topic `trntai05/khoavantay`.
 
-## 10. Hướng dẫn build, nạp code & chạy Dashboard
+## 10. Video demo các chức năng
+
+Nhấn vào ảnh xem trước (hoặc link **Xem video**) để mở từng clip demo. Các video được sắp xếp theo thứ tự từ thao tác trên **Web (Node-RED)** đến thao tác trực tiếp trên **bàn phím & OLED**.
+
+### A. Điều khiển & quản lý trên Web (Node-RED)
+
+| STT | Xem trước | Chức năng & Mô tả | Thời lượng |
+| :---: | :---: | :--- | :---: |
+| 1 | [![Thêm vân tay trên web](assets/videos/thumbs/01_them_van_tay_web.jpg)](assets/videos/01_them_van_tay_web.mp4) | **Thêm vân tay trên web & mở cửa**<br/>Nhập `ID 1`, tên `Tai` trên giao diện web, quét ngón tay 2 lần trên AS608 để lưu. Sau đó đặt lại ngón tay vừa thêm để mở cửa và đóng từ menu bàn phím.<br/>[Xem video](assets/videos/01_them_van_tay_web.mp4) | `24.8s` |
+| 2 | [![Mở đóng cửa từ xa trên web](assets/videos/thumbs/02_mo_dong_cua_tu_xa_web.jpg)](assets/videos/02_mo_dong_cua_tu_xa_web.mp4) | **Mở / đóng cửa từ xa trên web**<br/>Bấm `Mo cua` để xoay servo mở cửa từ xa (hết `8s` cửa tự động đóng lại), mở lần 2 và bấm `Dong cua` để khóa ngay.<br/>[Xem video](assets/videos/02_mo_dong_cua_tu_xa_web.mp4) | `19.4s` |
+| 3 | [![Đổi mã PIN trên web](assets/videos/thumbs/03_doi_pin_web.jpg)](assets/videos/03_doi_pin_web.mp4) | **Đổi mã PIN trên web**<br/>Cập nhật mã PIN mới qua giao diện Node-RED (gửi lệnh MQTT xuống ESP32), sau đó nhập lại PIN mới trên bàn phím 4×3 để mở cửa.<br/>[Xem video](assets/videos/03_doi_pin_web.mp4) | `28.5s` |
+| 4 | [![Đổi ID vân tay trên web](assets/videos/thumbs/04_doi_id_van_tay_web.jpg)](assets/videos/04_doi_id_van_tay_web.mp4) | **Đổi ID & tên vân tay trên web**<br/>Di chuyển mẫu vân tay từ `ID 1 (Tuan)` sang `ID 12`, đổi tên thành `Hai` trực tiếp trên AS608 và cập nhật lại bảng danh sách trên web.<br/>[Xem video](assets/videos/04_doi_id_van_tay_web.mp4) | `28.3s` |
+| 5 | [![Xóa vân tay trên web](assets/videos/thumbs/05_xoa_van_tay_web.jpg)](assets/videos/05_xoa_van_tay_web.mp4) | **Xóa vân tay trên web**<br/>Kiểm tra `ID 1 (Tai)` mở cửa bình thường, bấm xóa `ID 1` trên web rồi quét lại ngón tay cũ — hệ thống từ chối mở cửa.<br/>[Xem video](assets/videos/05_xoa_van_tay_web.mp4) | `26.3s` |
+
+### B. Thao tác trực tiếp trên bàn phím 4×3 & OLED
+
+| STT | Xem trước | Chức năng & Mô tả | Thời lượng |
+| :---: | :---: | :--- | :---: |
+| 6 | [![Thêm vân tay bằng bàn phím](assets/videos/thumbs/06_them_van_tay_ban_phim.jpg)](assets/videos/06_them_van_tay_ban_phim.mp4) | **Thêm vân tay bằng bàn phím**<br/>Vào menu trên OLED, chọn mục `1. Them van tay`, nhập `ID 2` và quét 2 lần để lưu (`User 2`). Đóng cửa rồi thử quét ngón tay chưa lưu để kiểm tra từ chối.<br/>[Xem video](assets/videos/06_them_van_tay_ban_phim.mp4) | `26.7s` |
+| 7 | [![Xóa vân tay bằng bàn phím](assets/videos/thumbs/07_xoa_van_tay_ban_phim.jpg)](assets/videos/07_xoa_van_tay_ban_phim.mp4) | **Xóa vân tay bằng bàn phím**<br/>Thêm `ID 2 (User 2)`, sau đó mở lại menu chọn mục `2. Xoa van tay` để xóa `ID 2`. Quét lại `ID 2` bị từ chối trong khi `ID 1 (Tai)` vẫn mở bình thường.<br/>[Xem video](assets/videos/07_xoa_van_tay_ban_phim.mp4) | `40.6s` |
+| 8 | [![Xóa tất cả vân tay và đổi PIN bằng bàn phím](assets/videos/thumbs/08_xoa_tat_ca_va_doi_pin.jpg)](assets/videos/08_xoa_tat_ca_va_doi_pin.mp4) | **Xóa tất cả vân tay & đổi mã PIN trên bàn phím**<br/>Chọn mục `3. Xoa tat ca VT` xóa sạch bộ nhớ (quét lại đều bị từ chối), nhập PIN cũ để mở cửa, vào mục `4. Doi ma PIN` đổi sang PIN mới rồi mở và đóng lại cửa.<br/>[Xem video](assets/videos/08_xoa_tat_ca_va_doi_pin.mp4) | `52.4s` |
+
+> Các bản gốc chưa chỉnh sửa được giữ ngoài repo tại `D:\Downloads\board`. Bản đã chỉnh sửa được sao chép vào [assets/videos](assets/videos).
+
+## 11. Hướng dẫn build, nạp code & chạy Dashboard
 
 ### A. Build & nạp ESP32 bằng PlatformIO (VS Code)
 1. Mở thư mục dự án trong VS Code (đã cài extension **PlatformIO IDE**).
-2. Sửa `WIFI_SSID` và `WIFI_PASSWORD` (và broker MQTT nếu cần) trong [include/secrets.h](include/secrets.h).
+2. Sao chép [include/secrets.example.h](include/secrets.example.h) thành `include/secrets.h`, sau đó sửa `WIFI_SSID` và `WIFI_PASSWORD` (file `include/secrets.h` đã được thêm vào `.gitignore` để không lộ mật khẩu WiFi khi đẩy lên GitHub).
 3. Kết nối ESP32 qua cáp Micro-USB có truyền dữ liệu.
 4. Nhấn nút **Build (✓)** để biên dịch, **Upload (→)** để nạp code, và **Serial Monitor (🔌)** ở tốc độ `115200` baud để xem log.
 

@@ -7,79 +7,79 @@
 #include <ArduinoJson.h>
 #include "config.h"
 
-enum class FingerScanStatus : uint8_t {
-    NO_FINGER,
-    MATCH,
-    NOT_FOUND,
-    ERROR
+enum TrangThaiQuet {
+    VT_KHONG,
+    VT_DUNG,
+    VT_SAI,
+    VT_LOI
 };
 
-struct FingerScanResult {
-    FingerScanStatus status = FingerScanStatus::NO_FINGER;
+struct KetQuaQuet {
+    TrangThaiQuet tt = VT_KHONG;
     uint16_t id = 0;
-    uint16_t confidence = 0;
-    String name;
+    uint16_t diem = 0;
+    String ten;
 };
 
-enum class EnrollState : uint8_t {
-    IDLE,
-    WAIT_FINGER_1,
-    WAIT_REMOVE,
-    WAIT_FINGER_2,
-    DONE,
-    FAILED
+enum BuocThem {
+    THEM_NGHI,
+    THEM_LAN_1,
+    THEM_NHA_TAY,
+    THEM_LAN_2
 };
 
-using EnrollCallback = void (*)(const char* step, uint16_t id, const char* name, const char* message);
+typedef void (*ThemCallback)(const char* buoc, uint16_t id, const char* ten, const char* tb);
 
 class FingerprintManager {
 public:
     FingerprintManager();
     bool begin();
 
-    bool isReady() const { return _ready; }
-    bool isEnrolling() const { return _enrollState != EnrollState::IDLE; }
-    bool isFingerTouched() const;
+    bool isReady() const { return ok; }
+    bool dangThem() const { return buoc != THEM_NGHI; }
+    bool coCham() const;
 
-    void setEnrollCallback(EnrollCallback cb) { _enrollCallback = cb; }
+    void datCallback(ThemCallback cb) { cbThem = cb; }
 
-    // Quet van tay non-blocking (goi trong loop khi khong enroll)
-    FingerScanResult pollScan();
+    KetQuaQuet quet();
 
-    // Quan ly Enroll theo state machine non-blocking
-    bool startEnroll(uint16_t id, const String& name);
-    void cancelEnroll(const char* reason = "Da huy");
-    void updateEnroll();
+    bool batDauThem(uint16_t id, const String& ten);
+    void huyThem(const char* lyDo = "Da huy");
+    void capNhatThem();
 
-    // Quan ly du lieu van tay & NVS ten thanh vien
-    bool deleteFinger(uint16_t id);
-    bool emptyDatabase();
-    uint16_t getCount() const { return _cachedCount; }
-    void refreshCountCache();
-    String getUserName(uint16_t id);
-    void getUsersJson(JsonDocument& doc);
+    bool xoa(uint16_t id);
+    bool doiTen(uint16_t id, const String& tenMoi);
+    bool doiId(uint16_t idCu, uint16_t idMoi, const String& tenMoi, String& loi);
+    bool xoaTatCa();
+
+    uint16_t laySoLuong() const { return soLuong; }
+    void demLai();
+    String layTen(uint16_t id);
+    bool coId(uint16_t id);
+    uint16_t timIdTrong();
+    String tomTatId(size_t maxLen = 21);
+    void layDsJson(JsonDocument& doc);
 
 private:
-    HardwareSerial _serial;
-    Adafruit_Fingerprint _finger;
-    Preferences _prefs;
-    bool _ready = false;
+    HardwareSerial fpSerial;
+    Adafruit_Fingerprint finger;
+    Preferences prefs;
+    bool ok = false;
 
-    uint16_t _cachedCount = 0;
-    uint32_t _lastScanMs = 0;
-    bool     _waitFingerRelease = false;
-    uint32_t _lastResultMs = 0;
+    uint16_t soLuong = 0;
+    uint32_t lastScan = 0;
+    bool choNhaTay = false;
+    uint32_t lastKetQua = 0;
 
-    // Enroll state machine
-    EnrollState _enrollState = EnrollState::IDLE;
-    uint16_t _enrollId = 0;
-    String _enrollName;
-    uint32_t _enrollStepStartMs = 0;
-    EnrollCallback _enrollCallback = nullptr;
+    BuocThem buoc = THEM_NGHI;
+    uint16_t idThem = 0;
+    String tenThem;
+    uint32_t lucBatBuoc = 0;
+    ThemCallback cbThem = nullptr;
 
-    void emitEnroll(const char* step, const char* message);
-    void saveUserName(uint16_t id, const String& name);
-    void removeUserName(uint16_t id);
-    void clearAllUserNames();
-    static String makeKey(uint16_t id);
+    void baoBuoc(const char* tenBuoc, const char* tb);
+    void luuTen(uint16_t id, const String& ten);
+    void xoaTen(uint16_t id);
+    void xoaHetTen();
+    static String taoKey(uint16_t id);
 };

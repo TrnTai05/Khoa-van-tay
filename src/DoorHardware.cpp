@@ -3,60 +3,68 @@
 DoorHardware::DoorHardware() {}
 
 void DoorHardware::begin() {
-    pinMode(PIN_DOOR_SENSOR, INPUT_PULLUP);
-    pinMode(PIN_BUZZER, OUTPUT);
-    pinMode(PIN_LED_GREEN, OUTPUT);
-    pinMode(PIN_LED_RED, OUTPUT);
+    pinMode(DOOR_PIN, INPUT_PULLUP);
+    pinMode(BUZZER_PIN, OUTPUT);
+    pinMode(LED_XANH, OUTPUT);
+    pinMode(LED_DO, OUTPUT);
 
-    setBuzzerOutput(false);
+    datCoi(false);
 
-    // Doc trang thai ban dau cua cam bien tu MC38
-    _rawDoorState = (digitalRead(PIN_DOOR_SENSOR) == HIGH);
-    _doorOpen = _rawDoorState;
-    _lastDebounceMs = millis();
+    rawCua = (digitalRead(DOOR_PIN) == CUA_MO_LEVEL);
+    cuaMo = rawCua;
+    lastDebounce = millis();
 
-    lock();
+    dongCua();
 }
 
-void DoorHardware::moveServo(int angle) {
-    if (!_servoAttached) {
-        _servo.setPeriodHertz(50);
-        _servo.attach(PIN_SERVO, 500, 2400);
-        _servoAttached = true;
+void DoorHardware::quayServo(int goc) {
+    if (!daGanServo) {
+        servo.setPeriodHertz(50);
+        int ch = servo.attach(SERVO_PIN, 500, 2400);
+        daGanServo = true;
+        Serial.printf("Servo attach chan %u (ch %d) -> %d\n", SERVO_PIN, ch, goc);
+    } else {
+        Serial.printf("Servo -> %d\n", goc);
     }
-    _servo.write(angle);
-    _servoDetachAtMs = millis() + SERVO_MOVE_TIME_MS;
+    servo.write(goc);
+    uint32_t now = millis();
+    lucThaoServo = now + SERVO_TIME_MS;
+    hetXoay = now + SERVO_GRACE_MS;
 }
 
-void DoorHardware::lock() {
-    _locked = true;
-    moveServo(SERVO_LOCK_ANGLE);
-    applyLeds();
+bool DoorHardware::dangXoay() const {
+    return (int32_t)(millis() - hetXoay) < 0;
 }
 
-void DoorHardware::unlock() {
-    _locked = false;
-    moveServo(SERVO_UNLOCK_ANGLE);
-    applyLeds();
+void DoorHardware::dongCua() {
+    khoa = true;
+    quayServo(GOC_KHOA);
+    capNhatLed();
 }
 
-bool DoorHardware::updateDoorSensor() {
-    _doorJustOpened = false;
-    _doorJustClosed = false;
+void DoorHardware::moCua() {
+    khoa = false;
+    quayServo(GOC_MO);
+    capNhatLed();
+}
 
-    bool reading = (digitalRead(PIN_DOOR_SENSOR) == HIGH);
-    if (reading != _rawDoorState) {
-        _rawDoorState = reading;
-        _lastDebounceMs = millis();
+bool DoorHardware::docCamBienCua() {
+    vuaMo = false;
+    vuaDong = false;
+
+    bool doc = (digitalRead(DOOR_PIN) == CUA_MO_LEVEL);
+    if (doc != rawCua) {
+        rawCua = doc;
+        lastDebounce = millis();
     }
 
-    if ((millis() - _lastDebounceMs) >= DOOR_DEBOUNCE_MS) {
-        if (_rawDoorState != _doorOpen) {
-            _doorOpen = _rawDoorState;
-            if (_doorOpen) {
-                _doorJustOpened = true;
+    if ((millis() - lastDebounce) >= DEBOUNCE_MS) {
+        if (rawCua != cuaMo) {
+            cuaMo = rawCua;
+            if (cuaMo) {
+                vuaMo = true;
             } else {
-                _doorJustClosed = true;
+                vuaDong = true;
             }
             return true;
         }
@@ -64,106 +72,89 @@ bool DoorHardware::updateDoorSensor() {
     return false;
 }
 
-void DoorHardware::applyLeds() {
-    if (_alarmActive) {
-        return; // Nhay LED do trong update()
+void DoorHardware::capNhatLed() {
+    if (dangBaoDong) return;
+    digitalWrite(LED_XANH, khoa ? LOW : HIGH);
+    digitalWrite(LED_DO, khoa ? HIGH : LOW);
+}
+
+void DoorHardware::datCoi(bool bat) {
+    digitalWrite(BUZZER_PIN, bat ? HIGH : LOW);
+}
+
+void DoorHardware::chayChuoi(const BuocCoi* ds, uint8_t n) {
+    if (n == 0 || n > 8) return;
+    for (uint8_t i = 0; i < n; i++) {
+        dsBuoc[i] = ds[i];
     }
-    digitalWrite(PIN_LED_GREEN, _locked ? LOW : HIGH);
-    digitalWrite(PIN_LED_RED, _locked ? HIGH : LOW);
+    soBuoc = n;
+    buocHienTai = 0;
+    lucBatBuoc = millis();
+    datCoi(dsBuoc[0].bat);
 }
 
-void DoorHardware::setBuzzerOutput(bool on) {
-    _buzzerOn = on;
-    digitalWrite(PIN_BUZZER, on ? HIGH : LOW);
-}
+void DoorHardware::bip(KieuBip kieu) {
+    static const BuocCoi phim[] = {{true, 50}};
+    static const BuocCoi ok[] = {{true, 120}, {false, 70}, {true, 180}};
+    static const BuocCoi loi[] = {{true, 160}, {false, 70}, {true, 160}, {false, 70}, {true, 220}};
+    static const BuocCoi bao[] = {{true, 80}, {false, 60}, {true, 80}};
 
-void DoorHardware::startSequence(const ToneStep* steps, uint8_t count) {
-    if (count == 0 || count > MAX_STEPS) return;
-    for (uint8_t i = 0; i < count; i++) {
-        _steps[i] = steps[i];
-    }
-    _stepCount = count;
-    _stepIndex = 0;
-    _stepStartMs = millis();
-    setBuzzerOutput(_steps[0].on);
-}
-
-void DoorHardware::playBeep(BeepPattern pattern) {
-    static const ToneStep KEY_SEQ[]   = { {true, 45} };
-    static const ToneStep OK_SEQ[]    = { {true, 90}, {false, 60}, {true, 130} };
-    static const ToneStep ERR_SEQ[]   = { {true, 160}, {false, 70}, {true, 160}, {false, 70}, {true, 220} };
-    static const ToneStep INFO_SEQ[]  = { {true, 70}, {false, 50}, {true, 70} };
-
-    switch (pattern) {
-        case BeepPattern::KEY_PRESS:
-            if (!_alarmActive) startSequence(KEY_SEQ, 1);
-            break;
-        case BeepPattern::SUCCESS:
-            startSequence(OK_SEQ, 3);
-            break;
-        case BeepPattern::ERROR_BEEP:
-            startSequence(ERR_SEQ, 5);
-            break;
-        case BeepPattern::INFO:
-            if (!_alarmActive) startSequence(INFO_SEQ, 3);
-            break;
-        default:
-            break;
+    if (kieu == BIP_PHIM) {
+        if (!dangBaoDong) chayChuoi(phim, 1);
+    } else if (kieu == BIP_OK) {
+        chayChuoi(ok, 3);
+    } else if (kieu == BIP_LOI) {
+        chayChuoi(loi, 5);
+    } else if (kieu == BIP_BAO) {
+        if (!dangBaoDong) chayChuoi(bao, 3);
     }
 }
 
-void DoorHardware::setAlarmActive(bool active) {
-    if (_alarmActive == active) return;
-    _alarmActive = active;
-    _alarmPhase = false;
-    _lastAlarmToggleMs = millis();
-    if (!active) {
-        setBuzzerOutput(false);
-        applyLeds();
+void DoorHardware::batBaoDong(bool bat) {
+    if (dangBaoDong == bat) return;
+    dangBaoDong = bat;
+    phaBaoDong = false;
+    lastBaoDong = millis();
+    if (!bat) {
+        datCoi(false);
+        capNhatLed();
     }
 }
 
-void DoorHardware::silenceAlarm() {
-    setAlarmActive(false);
-    _stepCount = 0;
-    setBuzzerOutput(false);
-    applyLeds();
+void DoorHardware::tatBaoDong() {
+    batBaoDong(false);
+    soBuoc = 0;
+    datCoi(false);
+    capNhatLed();
 }
 
 void DoorHardware::update() {
     uint32_t now = millis();
 
-    // Tu ngat PWM servo SG90 sau khi xoay xong de tranh re/nong/hao dong
-    if (_servoAttached && static_cast<int32_t>(now - _servoDetachAtMs) >= 0) {
-        _servo.detach();
-        _servoAttached = false;
+    if (daGanServo && (int32_t)(now - lucThaoServo) >= 0) {
+        servo.detach();
+        daGanServo = false;
     }
 
-    // Xu ly chuoi beep ngan/thanh cong/loi
-    if (_stepCount > 0) {
-        if ((now - _stepStartMs) >= _steps[_stepIndex].durationMs) {
-            _stepIndex++;
-            if (_stepIndex >= _stepCount) {
-                _stepCount = 0;
-                if (!_alarmActive) {
-                    setBuzzerOutput(false);
-                }
+    if (soBuoc > 0) {
+        if ((now - lucBatBuoc) >= dsBuoc[buocHienTai].ms) {
+            buocHienTai++;
+            if (buocHienTai >= soBuoc) {
+                soBuoc = 0;
+                if (!dangBaoDong) datCoi(false);
             } else {
-                _stepStartMs = now;
-                setBuzzerOutput(_steps[_stepIndex].on);
+                lucBatBuoc = now;
+                datCoi(dsBuoc[buocHienTai].bat);
             }
         }
         return;
     }
 
-    // Xu ly bao dong nhay LED do + coi lien hoi
-    if (_alarmActive) {
-        if ((now - _lastAlarmToggleMs) >= 250) {
-            _lastAlarmToggleMs = now;
-            _alarmPhase = !_alarmPhase;
-            setBuzzerOutput(_alarmPhase);
-            digitalWrite(PIN_LED_RED, _alarmPhase ? HIGH : LOW);
-            digitalWrite(PIN_LED_GREEN, LOW);
-        }
+    if (dangBaoDong && (now - lastBaoDong) >= 250) {
+        lastBaoDong = now;
+        phaBaoDong = !phaBaoDong;
+        datCoi(phaBaoDong);
+        digitalWrite(LED_DO, phaBaoDong ? HIGH : LOW);
+        digitalWrite(LED_XANH, LOW);
     }
 }
