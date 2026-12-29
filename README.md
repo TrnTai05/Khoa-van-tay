@@ -82,9 +82,7 @@ Xem bảng chi tiết (kèm thông số, đơn giá, cảnh báo lắp mạch) t
 | 6 | Cảm biến từ cửa MC38 | Công tắc từ NC, 2 dây | 1 |
 | 7 | Còi báo Buzzer (Active) | 3.3V–5V DC (nối qua điện trở `150–220Ω`, bỏ NPN; hoặc module 3 chân) | 1 |
 | 8 | Đèn LED 5mm (Xanh + Đỏ) | Báo trạng thái mở / khóa / cảnh báo | 2 |
-| 9 | Linh kiện phụ | R 150–220Ω (×1 cho buzzer), R 220–330Ω (×2 cho LED), tụ 470µF 16V (×1), nguồn 5V–2A, breadboard, dây Dupont, cáp Micro-USB dữ liệu *(tùy chọn: NPN S8050/BC547 + R 1kΩ nếu muốn còi kêu to hơn)* | 1 bộ |
-
-> **Chi phí tham khảo:** ~480.000 – 760.000 VNĐ.
+| 9 | Linh kiện phụ | R 150–220Ω (×1 cho buzzer), R 220–330Ω (×2 cho LED), tụ 470µF 16V (×1), nguồn 5V–2A, breadboard, dây Dupont, cáp Micro-USB dữ liệu| 1 bộ |
 
 ## 7. Sơ đồ nối dây & đấu chân ESP32
 
