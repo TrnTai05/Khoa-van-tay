@@ -10,18 +10,18 @@
 | 4 | **Ma trận bàn phím 4×3** | Bàn phím màng 12 phím (`0-9`, `*`, `#`), cáp 7 chân | 1 | 15.000 – 25.000 | Nhập mã PIN & phím tắt khóa cửa (`0#`) |
 | 5 | **Động cơ Servo SG90** | Micro servo 180°, 4.8V–6V, mô-men xoắn ~1.8 kg·cm | 1 | 22.000 – 35.000 | Mô phỏng chốt khóa (khuyến nghị MG90S nhông kim loại nếu chốt nặng) |
 | 6 | **Cảm biến từ cửa MC38** | Công tắc từ thường đóng (NC), 2 dây | 1 | 15.000 – 25.000 | Phát hiện cửa Đóng/Mở & chống cạy cửa |
-| 7 | **Còi Buzzer chủ động (Active)** | 3.3V–5V DC, 2 chân (đường kính 12mm) | 1 | 3.000 – 10.000 | Hoặc mua module buzzer 3 chân tích hợp transistor |
+| 7 | **Còi Buzzer chủ động (Active)** | 3.3V–5V DC, 2 chân (đường kính 12mm) | 1 | 3.000 – 10.000 | Nối qua điện trở `150–220Ω` (không dùng NPN), hoặc dùng module buzzer 3 chân |
 | 8 | **Đèn LED đơn 5mm** | 1 LED Xanh lá + 1 LED Đỏ | 2 | 2.000 – 5.000 | Xanh: Mở khóa / OK, Đỏ: Khóa / Cảnh báo |
 
 ## 2. Linh kiện phụ bắt buộc khi lắp mạch thực tế
 
 | STT | Tên linh kiện | Thông số kỹ thuật | SL | Đơn giá tham khảo (VNĐ) | Vai trò |
 | :---: | :--- | :--- | :---: | :---: | :--- |
-| 9 | **Transistor NPN** | **S8050** hoặc **BC547** (hoặc 2N2222) | 1 | 1.000 – 2.000 | Kích còi buzzer an toàn, bảo vệ chân GPIO ESP32 |
-| 10 | **Điện trở 1kΩ** | 1/4W | 1 | 500 | Hạn dòng chân Base (B) transistor điều khiển buzzer |
+| 9 | **Điện trở 150Ω – 220Ω** | 1/4W | 1 | 500 | Hạn dòng bảo vệ chân GPIO 23 nối trực tiếp còi buzzer (bỏ transistor NPN) |
+| 10 | **Transistor NPN + R 1kΩ** *(tùy chọn)* | S8050 / BC547 + 1kΩ 1/4W | 1 | 1.500 – 2.500 | Không bắt buộc; chỉ lắp nếu muốn còi kêu to hơn bằng nguồn 5V |
 | 11 | **Điện trở 220Ω – 330Ω** | 1/4W | 2 | 1.000 | Hạn dòng cho LED Xanh và LED Đỏ |
 | 12 | **Tụ hóa lọc nguồn 470µF** | 16V (hoặc 1000µF 10V) | 1 | 2.000 – 4.000 | Mắc song song nguồn 5V–GND gần Servo để chống sụt áp reset ESP32 |
-| 13 | **Nguồn Adapter 5V – 2A** | Jack DC 5.5×2.1mm + đầu chuyển cái sang terminal | 1 | 45.000 – 70.000 | Cấp nguồn riêng ổn định cho Servo SG90 & mạch |
+| 13 | **Nguồn 5V – 2A** | Sạc/Adapter Micro-USB 5V–2A (mô hình) hoặc Adapter jack DC 5.5×2.1mm (lắp thực tế) | 1 | 45.000 – 70.000 | Mô hình thử nghiệm lấy nguồn từ cổng Micro-USB → `VIN`; bản cố định nên cấp riêng cho Servo |
 | 14 | **Breadboard 830 lỗ** | MB-102 (hoặc board đồng đục lỗ hàn cố định) | 1 | 25.000 – 40.000 | Lắp thử nghiệm mạch |
 | 15 | **Dây cắm Dupont 20cm** | Bộ Đực–Cái (40 sợi) + Đực–Đực (20 sợi) | 1 bộ | 20.000 – 35.000 | Đấu nối giữa các module |
 | 16 | **Cáp Micro-USB** | Loại có truyền dữ liệu (Data cable) | 1 | 20.000 – 35.000 | Nạp firmware từ VS Code / PlatformIO & xem Serial Monitor |
