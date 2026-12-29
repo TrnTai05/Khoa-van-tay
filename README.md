@@ -181,32 +181,32 @@ Chi tiết thông số và các lưu ý lắp ráp xem tại [docs/BOM_va_So_do_
 Mã nguồn firmware phát triển trên PlatformIO (`platform = espressif32 @ 6.9.0`, Arduino Core `2.0.17`) được chia thành 5 mô-đun theo trách nhiệm:
 
 ```text
-├── platformio.ini                 # Cấu hình biên dịch & thư viện phụ thuộc (espressif32 @ 6.9.0)
+├── platformio.ini                
 ├── include/
-│   ├── config.h                   # Phân bổ chân GPIO, góc servo, hằng số thời gian & MQTT topics
-│   ├── secrets.example.h          # Mẫu cấu hình Wi-Fi / MQTT / PIN (copy thành secrets.h)
-│   ├── DisplayManager.h           # Giao diện quản lý OLED SH1106 & chuyển mã tiếng Việt không dấu
-│   ├── DoorHardware.h             # Điều khiển servo SG90, debounce MC38, LED & còi non-blocking
-│   ├── FingerprintManager.h       # Giao tiếp AS608 (quét, thêm, xóa, đổi tên, đổi ID) & NVS
-│   └── MqttManager.h              # Kết nối Wi-Fi/MQTT tự hồi phục, LWT & đóng gói JSON
+│   ├── config.h                  
+│   ├── secrets.example.h         
+│   ├── DisplayManager.h          
+│   ├── DoorHardware.h             
+│   ├── FingerprintManager.h       
+│   └── MqttManager.h           
 ├── src/
-│   ├── DisplayManager.cpp         # Dirty-flag OLED, boDau(), màn chào, menu 5 mục, đếm ngược 20s
-│   ├── DoorHardware.cpp           # Tự ngắt PWM servo 1000ms, vùng đệm 1500ms, chuỗi bíp không chặn
-│   ├── FingerprintManager.cpp     # State-machine enroll non-blocking & doiId() trên AS608
-│   ├── MqttManager.cpp            # Pub/Sub MQTT (buffer 2048 B, TCP timeout 2s)
-│   └── main.cpp                   # FSM trung tâm, bàn phím 4x3, logic MC38, Watchdog 15s & NTP
+│   ├── DisplayManager.cpp      
+│   ├── DoorHardware.cpp        
+│   ├── FingerprintManager.cpp    
+│   ├── MqttManager.cpp           
+│   └── main.cpp                
 ├── node-red/
-│   ├── flows.json                 # Luồng xử lý MQTT, Dashboard 3 khung, CSV/JSON động & Gmail
-│   └── README.md                  # Hướng dẫn cài đặt, cấu hình Gmail SMTP & bảo mật httpNodeAuth
+│   ├── flows.json               
+│   └── README.md                 
 ├── docs/
-│   ├── BOM_va_So_do_noi_day.md    # Bảng linh kiện chi tiết & lưu ý đấu nối AS608 8 chân
-│   └── MQTT_Protocol.md           # Đặc tả đầy đủ 6 topic và payload JSON
+│   ├── BOM_va_So_do_noi_day.md    
+│   └── MQTT_Protocol.md          
 └── assets/
-    ├── So_do_khoi.png             # Sơ đồ khối hệ thống
-    ├── So_do_noi_day.png          # Sơ đồ nối dây tổng thể
-    ├── nodered_flow.png           # Ảnh chụp luồng xử lý Node-RED
-    ├── gmail_*.png                # Ảnh chụp email cảnh báo thực tế trên Gmail
-    └── videos/                    # 8 video kiểm thử thực tế cùng ảnh thumbnail
+    ├── So_do_khoi.png            
+    ├── So_do_noi_day.png          
+    ├── nodered_flow.png          
+    ├── gmail_*.png                
+    └── videos/                   
 ```
 
 ### 4.2. Đặc tả giao thức MQTT
